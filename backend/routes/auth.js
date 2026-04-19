@@ -9,14 +9,14 @@ const rateLimit = require('express-rate-limit'); // ✅ ADDED
 // ✅ ADDED: strict limiter for sensitive routes
 const strictLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 50,
   message: { success: false, message: 'Too many attempts, please try again later.' }
 });
 
 // ✅ ADDED: limiter for forgot password to prevent email spam
 const forgotPasswordLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
+  max: 50,
   message: { success: false, message: 'Too many password reset attempts, please try again in an hour.' }
 });
 
