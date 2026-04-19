@@ -292,7 +292,6 @@ const Sidebar = () => {
   const [overdueCount, setOverdueCount]             = useState(0);
   const [unreadDmCount, setUnreadDmCount]           = useState(0);
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
-  // ── NEW: count of newly registered users not yet viewed by admin ──
   const [newUsersCount, setNewUsersCount]           = useState(0);
 
   const isAdmin = user?.role === 'admin';
@@ -316,6 +315,11 @@ const Sidebar = () => {
   const computeScheduleBadge = () => {
     const schedules = getSchedules();
     const now = new Date();
+    const isOnSchedulesPage = window.location.pathname === '/schedules';
+    if (isOnSchedulesPage) {
+      setDueSoonCount(0);
+      return;
+    }
     const count = schedules.filter(s => {
       const diff = (new Date(s.date) - now) / (1000 * 60 * 60 * 24);
       return diff <= 1;
@@ -342,7 +346,6 @@ const Sidebar = () => {
       const count = threads.filter(t => {
         if (t.status === 'Resolved' || t.status === 'Closed') return false;
         if (!t.isUnread) return false;
-        // If we've locally marked this thread's last message as read, don't count it
         const lastMsgId = t.lastMessage?._id || t.lastMessage;
         if (!lastMsgId) return false;
         return lastRead[String(t._id)] !== String(lastMsgId);
@@ -352,7 +355,6 @@ const Sidebar = () => {
     } catch {}
   };
 
-  // ── NEW: compute how many users registered in the last 24h haven't been viewed ──
   const computeNewUsersCount = async () => {
     try {
       const [studentsRes, staffRes, adminRes] = await Promise.all([
@@ -436,7 +438,6 @@ const Sidebar = () => {
     window.addEventListener('newDmReceived',       computeDmCount);
     window.addEventListener('adminReadSupport',    computeSupportCount);
     window.addEventListener('newSupportMessage',   computeSupportCount);
-    // ── NEW: re-count when admin views a user (Students.jsx updates localStorage) ──
     window.addEventListener('newUserViewed',       computeNewUsersCount);
 
     return () => {
@@ -483,6 +484,13 @@ const Sidebar = () => {
         { name: 'Manage Users',      path: '/students',        icon: Users,         badge: newUsersCount },
       ],
     },
+    // ── NEW: Schedule section for admin ──
+    {
+      label: 'Schedule',
+      items: [
+        { name: 'My Schedules', path: '/schedules', icon: CalendarClock, badge: dueSoonCount },
+      ],
+    },
     {
       label: 'Reports',
       items: [
@@ -511,7 +519,7 @@ const Sidebar = () => {
       items: [
         { name: 'Feedback',        path: '/feedback',        icon: MessageSquare, badge: totalBadge, overdueBadge: overdueCount },
         { name: 'Manage Feedback', path: '/staff/manage',    icon: ClipboardList },
-        { name: 'Support Tickets', path: '/support-tickets', icon: LifeBuoy,      badge: unreadSupportCount }, // ── added for staff coverage ──
+        { name: 'Support Tickets', path: '/support-tickets', icon: LifeBuoy,      badge: unreadSupportCount },
       ],
     },
     {

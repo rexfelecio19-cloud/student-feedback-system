@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { feedbackAPI, categoryAPI } from '../services/api';
-import { Search, Eye, Trash2, MessageSquare, Calendar, Filter, X, ChevronDown, Star, FileText, Clock, User, ChevronRight } from 'lucide-react';
+import { Search, Eye, Trash2, MessageSquare, Calendar, Filter, X, ChevronDown, Star, FileText, Clock, User, ChevronRight, AlertTriangle } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { createPortal } from 'react-dom';
@@ -45,6 +45,15 @@ const getDueStatus = (item) => {
   if (diffDays <= 1) return 'due-today';
   if (diffDays <= 2) return 'due-soon';
   return null;
+};
+
+// ── Helper: check if a feedback is Pending for 3+ days ──
+const isPendingFor3Days = (item) => {
+  if (item.status !== 'Pending') return false;
+  const created = new Date(item.createdAt);
+  const now = new Date();
+  const diffDays = (now - created) / (1000 * 60 * 60 * 24);
+  return diffDays >= 3;
 };
 
 const DUE_BADGE = {
@@ -221,9 +230,7 @@ const ActivityLogModal = ({ feedback, isLightMode, onClose }) => {
         const response = await feedbackAPI.getActivityLog(feedback._id);
         setActivityLog(response.data.activityLog || response.data.logs || []);
       } catch (error) {
-        // Fallback: build from existing data if API doesn't have dedicated endpoint
         const fallbackLog = [];
-        // Add creation entry
         fallbackLog.push({
           _id: 'created',
           action: 'created',
@@ -232,7 +239,6 @@ const ActivityLogModal = ({ feedback, isLightMode, onClose }) => {
           timestamp: feedback.createdAt,
           comment: null,
         });
-        // Add status history entries if available
         if (feedback.statusHistory && feedback.statusHistory.length > 0) {
           feedback.statusHistory.forEach((entry, i) => {
             fallbackLog.push({
@@ -246,7 +252,6 @@ const ActivityLogModal = ({ feedback, isLightMode, onClose }) => {
             });
           });
         } else if (feedback.lastUpdatedBy && feedback.status !== 'Pending') {
-          // At least show last update if no history
           fallbackLog.push({
             _id: 'last-update',
             action: 'status_changed',
@@ -366,7 +371,6 @@ const ActivityLogModal = ({ feedback, isLightMode, onClose }) => {
                   const statusColors = entry.status ? getStatusColors(entry.status) : null;
                   const roleStyle = getRoleBadgeStyle(actor.role);
                   const isFirst = index === 0;
-                  const isLast = index === activityLog.length - 1;
 
                   return (
                     <div key={entry._id || index} className="relative flex gap-4 pb-5">
@@ -513,6 +517,9 @@ const FeedbackManagement = () => {
   const [templates, setTemplates] = useState([]);
   const [mounted, setMounted] = useState(false);
 
+  // ── Pending 3+ Days filter state ──
+  const [showPending3Days, setShowPending3Days] = useState(false);
+
   // ── Activity Log Modal state ──
   const [showActivityLog, setShowActivityLog] = useState(false);
   const [activityLogFeedback, setActivityLogFeedback] = useState(null);
@@ -552,15 +559,19 @@ const FeedbackManagement = () => {
     fetchCategories();
   }, []);
 
-  useEffect(() => {
-    if (!newStatus) return;
-    const match = templates.find(t => {
-      const title = t.title?.toLowerCase() || '';
-      const status = newStatus.toLowerCase();
-      return title.includes(status) || title.includes(status.replace(' ', ''));
-    });
-    if (match) setAdminComment(match.body);
-  }, [newStatus, templates]);
+useEffect(() => {
+  if (!newStatus) return;
+  const match = templates.find(t => {
+    const title = t.title?.toLowerCase() || '';
+    const status = newStatus.toLowerCase();
+    return title.includes(status) || title.includes(status.replace(' ', ''));
+  });
+  if (match) {
+    setAdminComment(match.body);
+  } else {
+    setAdminComment('');
+  }
+}, [newStatus, templates]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -764,6 +775,9 @@ const FeedbackManagement = () => {
     ? categories.find(c => c._id === categoryFilter)
     : null;
 
+  // ── Compute pending3DaysCount for badge display ──
+  const pending3DaysCount = feedback.filter(isPendingFor3Days).length;
+
   const filteredFeedback = feedback.filter((item) => {
     const matchesSearch =
       item.subject?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -774,7 +788,9 @@ const FeedbackManagement = () => {
     const itemDate = new Date(item.createdAt);
     const from = dateFrom ? new Date(dateFrom) : null;
     const to = dateTo ? new Date(dateTo + 'T23:59:59') : null;
-    return matchesSearch && matchesStatus && matchesCategory && (from ? itemDate >= from : true) && (to ? itemDate <= to : true);
+    // ── Pending 3+ Days filter ──
+    const matchesPending3Days = !showPending3Days || isPendingFor3Days(item);
+    return matchesSearch && matchesStatus && matchesCategory && (from ? itemDate >= from : true) && (to ? itemDate <= to : true) && matchesPending3Days;
   });
 
   const activeStatus = statusFilter === null ? null : statusFilter;
@@ -966,6 +982,54 @@ const FeedbackManagement = () => {
           )}
         </div>
 
+        {/* ── Pending 3+ Days Filter Button ── */}
+        <button
+          onClick={() => setShowPending3Days(!showPending3Days)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all"
+          style={
+            showPending3Days
+              ? isLightMode
+                ? {
+                    background: 'rgba(234,88,12,0.15)',
+                    borderColor: 'rgba(234,88,12,0.5)',
+                    color: '#c2410c',
+                    boxShadow: '0 2px 12px rgba(234,88,12,0.2)',
+                  }
+                : {
+                    background: 'rgba(234,88,12,0.2)',
+                    borderColor: 'rgba(234,88,12,0.5)',
+                    color: '#fb923c',
+                    boxShadow: '0 2px 12px rgba(234,88,12,0.15)',
+                  }
+              : {
+                  background: isLightMode ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.05)',
+                  borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)',
+                  color: isLightMode ? '#4c1d95' : '#9ca3af',
+                }
+          }
+        >
+          <AlertTriangle className="w-4 h-4" />
+          <span>Pending 3+ Days</span>
+          {pending3DaysCount > 0 && (
+            <span
+              className="text-xs px-1.5 py-0.5 rounded-full font-bold"
+              style={
+                showPending3Days
+                  ? {
+                      background: isLightMode ? 'rgba(234,88,12,0.2)' : 'rgba(251,146,60,0.25)',
+                      color: isLightMode ? '#c2410c' : '#fb923c',
+                    }
+                  : {
+                      background: isLightMode ? 'rgba(234,88,12,0.12)' : 'rgba(251,146,60,0.15)',
+                      color: isLightMode ? '#ea580c' : '#fb923c',
+                    }
+              }
+            >
+              {pending3DaysCount}
+            </span>
+          )}
+        </button>
+
         {/* ── Date Range Button ── */}
         <button
           onClick={() => setShowDateFilter(!showDateFilter)}
@@ -1012,6 +1076,7 @@ const FeedbackManagement = () => {
           <span className="ml-2 text-pink-400">· {selectedCategoryObj.icon} {selectedCategoryObj.name}</span>
         )}
         {(dateFrom || dateTo) && <span className="ml-2 text-violet-400">· {dateFrom || '…'} → {dateTo || '…'}</span>}
+        {showPending3Days && <span className="ml-2 text-orange-400">· ⚠ Pending 3+ days</span>}
       </p>
 
       {/* ── Table ── */}
@@ -1249,11 +1314,10 @@ const FeedbackManagement = () => {
                         ? `Specified: "${selectedFeedback.otherSpecification}"`
                         : null,
                     },
-                    selectedFeedback.teacherName ? { label: 'Teacher', value: selectedFeedback.teacherName } : { label: 'Priority', value: selectedFeedback.priority },
+                 { label: 'Teacher', value: selectedFeedback.teacherName || 'None' },
                     selectedFeedback.location ? { label: 'Location', value: `📍 ${selectedFeedback.location}` } : null,
                    selectedFeedback.dateTime ? { label: 'Class Date & Time', value: `🕐 ${selectedFeedback.dateTime.replace(/&#x2F;/g, '/')}` } : null,
                     { label: 'Submitted', value: new Date(selectedFeedback.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) },
-                    // ── Last Updated By: clickable in modal too ──
                     selectedFeedback.lastUpdatedBy ? {
                       label: 'Last Updated By',
                       value: selectedFeedback.lastUpdatedBy?.name,

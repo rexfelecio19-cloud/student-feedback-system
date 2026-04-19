@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { feedbackAPI } from '../services/api';
+import { feedbackAPI, schedulesAPI } from '../services/api';
 import { getSchedules, saveSchedules } from '../utils/scheduleHelpers';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -116,14 +116,18 @@ const StaffManageFeedback = () => {
     });
     if (match) setAdminComment(match.body);
   }, [newStatus, templates]);
-
-  const fetchFeedback = useCallback(async (showRefresh = false) => {
+const fetchFeedback = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
     try {
-      const response = await feedbackAPI.getAll({});
-      const all = response.data.feedback || [];
-      const currentSchedules = getSchedules();
-      const scheduledIds = new Set(currentSchedules.map(s => s.feedbackId));
+      const [feedbackRes, schedulesRes] = await Promise.all([
+        feedbackAPI.getAll({}),
+        schedulesAPI.getAll(),
+      ]);
+      const all = feedbackRes.data.feedback || [];
+      const backendSchedules = schedulesRes.data.schedules || [];
+      const scheduledIds = new Set(
+        backendSchedules.map(s => s.feedbackId?._id || s.feedbackId)
+      );
       const unresolved = all.filter(f =>
         f.status !== 'Resolved' &&
         f.status !== 'Rejected' &&
@@ -137,7 +141,6 @@ const StaffManageFeedback = () => {
       setRefreshing(false);
     }
   }, []);
-
   useEffect(() => {
     fetchFeedback();
   }, [fetchFeedback]);
@@ -180,28 +183,30 @@ const StaffManageFeedback = () => {
     setScheduleSuccess(false);
   };
 
-  const handleSaveSchedule = () => {
+  // ── UPDATED: saves to backend instead of localStorage ──
+  const handleSaveSchedule = async () => {
     if (!scheduleDate) return;
-    const current = getSchedules();
-    const updated = current.filter(s => s.feedbackId !== scheduleModal._id);
-    updated.push({
-      feedbackId: scheduleModal._id,
-      studentName: scheduleModal.student?.name,
-      subject: scheduleModal.subject,
-      note: scheduleNote,
-      date: scheduleDate,
-      createdAt: new Date().toISOString(),
-    });
-    saveSchedules(updated);
-    setSchedules(updated);
-    setScheduleSuccess(true);
-    setTimeout(() => {
-      setScheduleModal(null);
-      setScheduleDate('');
-      setScheduleNote('');
-      setScheduleSuccess(false);
-      navigate('/schedules');
-    }, 1500);
+    try {
+      await schedulesAPI.create({
+        feedbackId: scheduleModal._id,
+        studentName: scheduleModal.student?.name,
+        subject: scheduleModal.subject,
+        note: scheduleNote,
+        date: scheduleDate,
+      });
+      window.dispatchEvent(new Event('schedulesUpdated'));
+      setScheduleSuccess(true);
+      setTimeout(() => {
+        setScheduleModal(null);
+        setScheduleDate('');
+        setScheduleNote('');
+        setScheduleSuccess(false);
+        navigate('/schedules');
+      }, 1500);
+    } catch (err) {
+      console.error('Failed to save schedule:', err);
+      alert('Failed to create schedule. Please try again.');
+    }
   };
 
   const handleCloseScheduleModal = () => {

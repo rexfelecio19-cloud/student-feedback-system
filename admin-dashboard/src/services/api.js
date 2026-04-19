@@ -83,7 +83,7 @@ export const messagesAPI = {
   markAsRead:         (threadId)                 => api.put(`/messages/${threadId}/read`),
   editMessage:        (threadId, msgId, message) => api.put(`/messages/${threadId}/message/${msgId}`, { message }),
   deleteMessage:      (threadId, msgId)          => api.delete(`/messages/${threadId}/message/${msgId}`),
-  deleteMessageForMe: (threadId, msgId)          => api.delete(`/messages/${threadId}/message/${msgId}/me`), // ✅ ADDED
+  deleteMessageForMe: (threadId, msgId)          => api.delete(`/messages/${threadId}/message/${msgId}/me`),
   deleteThread:       (threadId)                 => api.delete(`/messages/${threadId}`),
 };
 
@@ -93,8 +93,8 @@ export const notificationsAPI = {
   markAllRead: ()    => api.put('/notifications/read-all'),
   deleteOne:   (id)  => api.delete(`/notifications/${id}`),
   clearAll:    ()    => api.delete('/notifications/clear-all'),
-  
 };
+
 export const supportAPI = {
   getStudentList:     ()              => api.get('/support/students'),
   getThreads:         ()              => api.get('/support/threads'),
@@ -107,4 +107,13 @@ export const supportAPI = {
   deleteMessageForMe: (id, mId)       => api.delete(`/support/threads/${id}/messages/${mId}/me`),
   deleteThread:       (id)            => api.delete(`/support/threads/${id}`),
 };
+
+// ── Schedules ──────────────────────────────────────────────────────────────
+export const schedulesAPI = {
+  getAll:  ()           => api.get('/schedules'),
+  create:  (data)       => api.post('/schedules', data),
+  update:  (id, data)   => api.put(`/schedules/${id}`, data),
+  delete:  (id)         => api.delete(`/schedules/${id}`),
+};
+
 export default api;

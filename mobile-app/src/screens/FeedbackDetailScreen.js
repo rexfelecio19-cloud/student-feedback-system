@@ -162,30 +162,23 @@ const FeedbackDetailScreen = ({ route, navigation }) => {
               </Text>
             </View>
 
-            {feedback.teacherName ? (
-              <View style={styles.metaRow}>
-                <Text style={styles.metaLabel}>Teacher</Text>
-                <Text style={styles.metaValue}>{feedback.teacherName}</Text>
-              </View>
-            ) : null}
+           <View style={styles.metaRow}>
+  <Text style={styles.metaLabel}>Teacher</Text>
+  <Text style={styles.metaValue}>{feedback.teacherName || 'None'}</Text>
+</View>
 
-            {/* Status */}
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Status</Text>
-              <LinearGradient
-                colors={getStatusColors(feedback.status)}
-                style={styles.statusBadge}
-              >
-                <Text style={styles.statusBadgeText}>{feedback.status}</Text>
-              </LinearGradient>
-            </View>
+{/* Status */}
+<View style={styles.metaRow}>
+  <Text style={styles.metaLabel}>Status</Text>
+  <LinearGradient
+    colors={getStatusColors(feedback.status)}
+    style={styles.statusBadge}
+  >
+    <Text style={styles.statusBadgeText}>{feedback.status}</Text>
+  </LinearGradient>
+</View>
 
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Priority</Text>
-              <View style={[styles.priorityBadge, { backgroundColor: getPriorityColor(feedback.priority) }]}>
-                <Text style={styles.priorityText}>{feedback.priority}</Text>
-              </View>
-            </View>
+          
 
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Submitted</Text>
