@@ -666,7 +666,7 @@ const Login = () => {
       }}>
         <div style={{
           width:'100%', maxWidth:'630px',
-          height: '490px',
+          
           background:'rgba(10,4,18,0.75)',
           marginLeft:'32px',
           backdropFilter:'blur(24px)',
