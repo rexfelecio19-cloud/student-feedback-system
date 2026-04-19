@@ -1,4 +1,5 @@
 const Feedback = require('../models/Feedback');
+const Schedule = require('../models/Schedule'); // ← ADDED
 const { createNotification } = require('../utils/notificationHelper');
 const sendPushNotification = require('../sendPushNotification'); // ← ADDED
 const User = require('../models/User');                          // ← ADDED
@@ -431,6 +432,7 @@ exports.deleteFeedback = async (req, res) => {
     }
 
     await feedback.deleteOne();
+    await Schedule.deleteMany({ feedbackId: req.params.id }); // ← ADDED
 
     res.status(200).json({
       success: true,
