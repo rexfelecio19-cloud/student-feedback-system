@@ -87,7 +87,9 @@ const announcementRoutes  = require('./routes/announcements');
 const messageRoutes       = require('./routes/messages');
 const notificationRoutes  = require('./routes/notifications');
 const supportRoutes       = require('./routes/support');
-app.use('/api/auth', authRoutes);
+const scheduleRoutes      = require('./routes/scheduleRoutes'); // ── NEW ──
+
+app.use('/api/auth',          authRoutes);
 app.use('/api/feedback',      feedbackRoutes);
 app.use('/api/categories',    categoryRoutes);
 app.use('/api/users',         userRoutes);
@@ -96,6 +98,8 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/messages',      messageRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/support',       supportRoutes);
+app.use('/api/schedules',     scheduleRoutes);              // ── NEW ──
+
 // ── 404 Handler ──
 app.use((req, res) => {
   res.status(404).json({ 
