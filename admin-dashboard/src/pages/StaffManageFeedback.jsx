@@ -116,7 +116,8 @@ const StaffManageFeedback = () => {
     });
     if (match) setAdminComment(match.body);
   }, [newStatus, templates]);
-const fetchFeedback = useCallback(async (showRefresh = false) => {
+
+  const fetchFeedback = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
     try {
       const [feedbackRes, schedulesRes] = await Promise.all([
@@ -141,6 +142,7 @@ const fetchFeedback = useCallback(async (showRefresh = false) => {
       setRefreshing(false);
     }
   }, []);
+
   useEffect(() => {
     fetchFeedback();
   }, [fetchFeedback]);
@@ -155,8 +157,7 @@ const fetchFeedback = useCallback(async (showRefresh = false) => {
     return matchesTab && matchesSearch;
   });
 
-  const pendingCount     = feedback.filter(f => f.status === 'Pending').length;
-  const underReviewCount = feedback.filter(f => f.status === 'Under Review').length;
+  const pendingCount = feedback.filter(f => f.status === 'Pending').length;
 
   const getAge = (date) => {
     const diff = Date.now() - new Date(date);
@@ -305,8 +306,8 @@ const fetchFeedback = useCallback(async (showRefresh = false) => {
           </button>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 gap-4">
+        {/* Summary Cards — Pending only */}
+        <div className="grid grid-cols-1 gap-4 max-w-xs">
           <div className="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20 flex items-center gap-4">
             <div className="p-3 rounded-xl bg-yellow-500/20">
               <Clock className="w-5 h-5 text-yellow-400" />
@@ -314,15 +315,6 @@ const fetchFeedback = useCallback(async (showRefresh = false) => {
             <div>
               <p className="text-2xl font-bold text-white">{pendingCount}</p>
               <p className="text-gray-400 text-sm">Pending</p>
-            </div>
-          </div>
-          <div className="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-blue-500/20">
-              <AlertCircle className="w-5 h-5 text-blue-400" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-white">{underReviewCount}</p>
-              <p className="text-gray-400 text-sm">Under Review</p>
             </div>
           </div>
         </div>

@@ -721,7 +721,17 @@ const FeedbackManagement = () => {
 
   const clearDateFilter = () => { setDateFrom(''); setDateTo(''); };
 
+  // ── UPDATED: isNewFeedback — only show NEW badge for Pending items within 24hrs ──
   const isNewFeedback = (item) => {
+    if (item.status !== 'Pending') return false;
+    if (dismissedNew.has(item._id)) return false;
+    const hoursDiff = (new Date() - new Date(item.createdAt)) / (1000 * 60 * 60);
+    return hoursDiff <= 24;
+  };
+
+  // ── NEW: isInProgressFeedback — show IP badge for Under Review items within 24hrs ──
+  const isInProgressFeedback = (item) => {
+    if (item.status !== 'Under Review') return false;
     if (dismissedNew.has(item._id)) return false;
     const hoursDiff = (new Date() - new Date(item.createdAt)) / (1000 * 60 * 60);
     return hoursDiff <= 24;
@@ -1121,6 +1131,8 @@ const FeedbackManagement = () => {
             ) : (
               filteredFeedback.map((item) => {
                 const showNew = isNewFeedback(item);
+                // ── IP badge for Under Review items within 24hrs ──
+                const showIP = isInProgressFeedback(item);
                 const unreadCount = unreadChats.get(item._id) || 0;
                 const hasUnread = unreadCount > 0;
                 const dueStatus = getDueStatus(item);
@@ -1131,10 +1143,17 @@ const FeedbackManagement = () => {
                   <tr key={item._id} className="group transition-all hover:bg-white/[0.04]" style={{ borderBottom: '1px solid rgba(0,0,0,0.25)' }}>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2.5">
+                        {/* ── Ping dot: red for NEW (Pending), blue for IP (Under Review) ── */}
                         {showNew && (
                           <div className="relative shrink-0">
                             <div className="w-2 h-2 bg-red-500 rounded-full" />
                             <div className="absolute inset-0 w-2 h-2 bg-red-500 rounded-full animate-ping opacity-75" />
+                          </div>
+                        )}
+                        {showIP && (
+                          <div className="relative shrink-0">
+                            <div className="w-2 h-2 bg-blue-400 rounded-full" />
+                            <div className="absolute inset-0 w-2 h-2 bg-blue-400 rounded-full animate-ping opacity-75" />
                           </div>
                         )}
                         {isAnonymousHidden ? (
@@ -1167,7 +1186,18 @@ const FeedbackManagement = () => {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
                         <span className="text-white text-sm font-medium max-w-[160px] truncate">{item.subject}</span>
-                        {showNew && <span className="text-[9px] bg-red-500 text-white px-1.5 py-0.5 rounded-full font-black tracking-wide shrink-0">NEW</span>}
+                        {/* ── NEW badge for Pending within 24hrs ── */}
+                        {showNew && (
+                          <span className="text-[9px] bg-red-500 text-white px-1.5 py-0.5 rounded-full font-black tracking-wide shrink-0">
+                            NEW
+                          </span>
+                        )}
+                        {/* ── IP badge for Under Review within 24hrs ── */}
+                        {showIP && (
+                          <span className="text-[9px] bg-blue-500 text-white px-1.5 py-0.5 rounded-full font-black tracking-wide shrink-0">
+                            IP
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-4">

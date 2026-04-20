@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { userAPI } from '../services/api';
-import { Search, Eye, UserCheck, UserX, Trash2, X, Users, ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, ClipboardList, CheckCheck } from 'lucide-react';
+import { Search, Eye, UserCheck, UserX, Trash2, X, Users, ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, ClipboardList, CheckCheck, UserPlus, Copy, Check, RefreshCw, User } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import api from '../services/api';
 
 const TABS = ['Students', 'Staff', 'Admin'];
 
@@ -91,6 +92,28 @@ const formatLastLogin = (dateStr) => {
   return { label, color, dot, time };
 };
 
+// ── Add Staff helpers (mirrored from SystemSettings) ──
+const generateStaffId = () => {
+  const digits = Math.floor(100000 + Math.random() * 900000).toString();
+  return `STAFF-${digits}`;
+};
+
+const generateStrongPassword = () => {
+  const upper   = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower   = 'abcdefghjkmnpqrstuvwxyz';
+  const digits  = '23456789';
+  const special = '!@#$%&*';
+  const all     = upper + lower + digits + special;
+  let pwd = [
+    upper[Math.floor(Math.random() * upper.length)],
+    lower[Math.floor(Math.random() * lower.length)],
+    digits[Math.floor(Math.random() * digits.length)],
+    special[Math.floor(Math.random() * special.length)],
+  ];
+  for (let i = 0; i < 8; i++) pwd.push(all[Math.floor(Math.random() * all.length)]);
+  return pwd.sort(() => Math.random() - 0.5).join('');
+};
+
 const Students = () => {
   const [allUsers, setAllUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -121,6 +144,12 @@ const Students = () => {
   // ── Activity log detail modal state ──
   const [logDetailEntry, setLogDetailEntry] = useState(null);
   const [showLogDetailModal, setShowLogDetailModal] = useState(false);
+
+  // ── Add Staff modal state ──
+  const [showStaffModal, setShowStaffModal] = useState(false);
+  const [staffStep, setStaffStep] = useState(1);
+  const [staffFormData, setStaffFormData] = useState({ name: '', email: '', password: '', studentId: '' });
+  const [copiedField, setCopiedField] = useState(null);
 
   // ── Track which new-user IDs the admin has already viewed (persisted across refreshes) ──
   const [viewedUserIds, setViewedUserIds] = useState(() => {
@@ -348,6 +377,97 @@ const Students = () => {
     }
   };
 
+  // ── Add Staff handlers ──
+  const handleOpenStaffModal = () => {
+    setStaffStep(1);
+    setStaffFormData({ name: '', email: '', password: generateStrongPassword(), studentId: generateStaffId() });
+    setCopiedField(null);
+    setShowStaffModal(true);
+  };
+
+  const handleCloseStaffModal = () => {
+    setShowStaffModal(false);
+    setStaffStep(1);
+    setCopiedField(null);
+    setStaffFormData({ name: '', email: '', password: '', studentId: '' });
+  };
+
+  const handleRegenerateCredentials = () => {
+    setStaffFormData(prev => ({ ...prev, password: generateStrongPassword(), studentId: generateStaffId() }));
+  };
+
+  const handleStaffNext = (e) => {
+    e.preventDefault();
+    if (!staffFormData.name.trim()) { alert('Please enter the full name.'); return; }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(staffFormData.email)) { alert('Please enter a valid email address.'); return; }
+    setStaffStep(2);
+  };
+
+  const handleCopyToClipboard = (value, field) => {
+    navigator.clipboard.writeText(value).then(() => {
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    });
+  };
+
+  const handleStaffSubmit = async (e) => {
+    e.preventDefault();
+    const payload = {
+      name:      staffFormData.name.trim(),
+      email:     staffFormData.email.trim().toLowerCase(),
+      password:  staffFormData.password,
+      studentId: staffFormData.studentId,
+    };
+    try {
+      await api.post('/auth/create-staff', payload);
+      alert(
+        'Staff account created successfully!\n\n' +
+        'Login Credentials:\n' +
+        'Email: '    + payload.email    + '\n' +
+        'Staff ID: ' + payload.studentId + '\n' +
+        'Password: ' + payload.password
+      );
+      handleCloseStaffModal();
+      fetchAllUsers();
+    } catch (error) {
+      alert('Error: ' + (error.response?.data?.message || error.response?.data?.error || 'Failed to create staff account'));
+    }
+  };
+
+  // ── Credential row sub-component ──
+  const CredentialRow = ({ label, value, field, mono = false }) => (
+    <div
+      className="rounded-lg border p-3 flex items-center justify-between gap-3"
+      style={{
+        borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)',
+        backgroundColor: isLightMode ? 'rgba(109,40,217,0.06)' : 'rgba(255,255,255,0.04)',
+      }}
+    >
+      <div className="min-w-0">
+        <p className="text-[10px] uppercase tracking-wider mb-0.5" style={{ color: isLightMode ? '#4c1d95' : '#6b7280' }}>{label}</p>
+        <p
+          className={`text-sm font-semibold truncate ${mono ? 'font-mono tracking-wide' : ''}`}
+          style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}
+        >
+          {value}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => handleCopyToClipboard(value, field)}
+        className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-all"
+        style={{
+          borderColor: copiedField === field ? 'rgb(34 197 94 / 0.4)' : isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)',
+          color: copiedField === field ? 'rgb(74 222 128)' : isLightMode ? '#6b7280' : '#9ca3af',
+          backgroundColor: copiedField === field ? 'rgb(34 197 94 / 0.1)' : 'transparent',
+        }}
+      >
+        {copiedField === field ? <><Check size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
+      </button>
+    </div>
+  );
+
   const usersForTab = allUsers.filter(u => u.role === TAB_ROLE_MAP[activeTab]);
 
   const yearLevelOptions = [
@@ -438,6 +558,18 @@ const Students = () => {
     : { background: '#1a1025', color: '#e5e7eb' };
 
   const anyFilterActive = onlineFilter !== 'all' || statusFilter !== 'all' || yearLevelFilter !== 'all';
+
+  // ── Shared overlay style for modals ──
+  const overlayStyle = {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 99999,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.70)',
+    backdropFilter: 'blur(6px)',
+  };
 
   if (loading) {
     return (
@@ -664,6 +796,27 @@ const Students = () => {
               </div>
             )}
           </div>
+
+          {/* ── Add Staff Button ── */}
+          <button
+            onClick={handleOpenStaffModal}
+            className="flex items-center gap-2 text-sm border rounded-xl px-4 py-2.5 transition-all font-medium text-white"
+            style={{
+              background: 'linear-gradient(135deg, rgba(59,130,246,0.3), rgba(6,182,212,0.3))',
+              borderColor: 'rgba(59,130,246,0.4)',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.background = 'linear-gradient(135deg, rgba(59,130,246,0.5), rgba(6,182,212,0.5))';
+              e.currentTarget.style.borderColor = 'rgba(59,130,246,0.7)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.background = 'linear-gradient(135deg, rgba(59,130,246,0.3), rgba(6,182,212,0.3))';
+              e.currentTarget.style.borderColor = 'rgba(59,130,246,0.4)';
+            }}
+          >
+            <UserPlus className="w-4 h-4 text-cyan-300" />
+            <span className="text-cyan-100">Add Staff</span>
+          </button>
         </div>
       </div>
 
@@ -1010,7 +1163,6 @@ const Students = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-bold" style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}>{selectedUser.user?.name}</h2>
-                  {/* NEW badge in modal only shows if not yet dismissed (i.e. this is the first open) */}
                   {isNewUser(selectedUser.user) && !viewedUserIds.has(selectedUser.user?._id) && (
                     <span className="text-[9px] bg-red-500 text-white px-1.5 py-0.5 rounded-full font-black tracking-wide">NEW</span>
                   )}
@@ -1331,6 +1483,216 @@ const Students = () => {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Add Staff Modal ── */}
+      {mounted && showStaffModal && createPortal(
+        <div style={overlayStyle}>
+          <div
+            className="rounded-2xl w-full max-w-md mx-4 shadow-2xl"
+            style={{
+              background: isLightMode ? 'rgba(245,243,255,0.97)' : 'linear-gradient(145deg, #1a1025, #0f0a1a)',
+              border: isLightMode ? '1px solid rgba(196,181,253,0.5)' : '1px solid rgba(59,130,246,0.2)',
+              boxShadow: isLightMode ? '0 25px 60px rgba(109,40,217,0.15)' : '0 25px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(59,130,246,0.15)',
+            }}
+          >
+            {/* Header */}
+            <div
+              className="flex items-center justify-between px-6 py-5"
+              style={{ borderBottom: isLightMode ? '1px solid rgba(196,181,253,0.3)' : '1px solid rgba(255,255,255,0.08)' }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-blue-500/20 border border-blue-500/30">
+                  <UserPlus className="w-5 h-5 text-blue-400" />
+                </div>
+                <h2 className="text-xl font-bold" style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}>
+                  Create Staff Account
+                </h2>
+              </div>
+              <button
+                onClick={handleCloseStaffModal}
+                className="p-2 rounded-xl hover:bg-white/10 transition-all"
+                style={{ color: isLightMode ? '#6b7280' : '#9ca3af' }}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Step indicator */}
+            <div className="flex items-center gap-2 px-6 pt-5 pb-1">
+              {[1, 2].map((s) => (
+                <React.Fragment key={s}>
+                  <div
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                      staffStep >= s ? 'bg-blue-500 text-white' : 'text-gray-500'
+                    }`}
+                    style={staffStep < s ? { background: isLightMode ? 'rgba(196,181,253,0.3)' : 'rgba(255,255,255,0.1)' } : {}}
+                  >
+                    {s}
+                  </div>
+                  {s < 2 && (
+                    <div
+                      className="h-0.5 flex-1 rounded transition-colors"
+                      style={{ background: staffStep > 1 ? '#3b82f6' : isLightMode ? 'rgba(196,181,253,0.3)' : 'rgba(255,255,255,0.1)' }}
+                    />
+                  )}
+                </React.Fragment>
+              ))}
+              <span className="ml-2 text-xs whitespace-nowrap" style={{ color: isLightMode ? '#6b7280' : '#9ca3af' }}>
+                {staffStep === 1 ? 'Basic Info' : 'Review Credentials'}
+              </span>
+            </div>
+
+            <div className="px-6 pb-6 pt-4">
+              {staffStep === 1 ? (
+                <form onSubmit={handleStaffNext} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: isLightMode ? '#4b5563' : '#9ca3af' }}>
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. John Doe"
+                      className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                      style={{
+                        background: isLightMode ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.06)',
+                        border: isLightMode ? '1px solid rgba(196,181,253,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLightMode ? '#1e1b4b' : '#ffffff',
+                      }}
+                      value={staffFormData.name}
+                      onChange={(e) => setStaffFormData({ ...staffFormData, name: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: isLightMode ? '#4b5563' : '#9ca3af' }}>
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="e.g. staff@schoolname.edu"
+                      className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                      style={{
+                        background: isLightMode ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.06)',
+                        border: isLightMode ? '1px solid rgba(196,181,253,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLightMode ? '#1e1b4b' : '#ffffff',
+                      }}
+                      value={staffFormData.email}
+                      onChange={(e) => setStaffFormData({ ...staffFormData, email: e.target.value })}
+                    />
+                  </div>
+                  <div
+                    className="p-3 rounded-xl"
+                    style={{
+                      background: isLightMode ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.1)',
+                      border: isLightMode ? '1px solid rgba(59,130,246,0.25)' : '1px solid rgba(59,130,246,0.2)',
+                    }}
+                  >
+                    <p className="text-xs" style={{ color: isLightMode ? '#1e40af' : '#93c5fd' }}>
+                      ℹ️ Staff ID and password will be auto-generated in the next step.
+                    </p>
+                  </div>
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="submit"
+                      className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
+                      style={{ background: 'linear-gradient(135deg, #3b82f6, #06b6d4)' }}
+                    >
+                      Next →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCloseStaffModal}
+                      className="px-5 py-2.5 rounded-xl text-sm font-medium transition-all hover:opacity-80"
+                      style={{
+                        background: isLightMode ? 'rgba(237,233,254,0.7)' : 'rgba(255,255,255,0.06)',
+                        border: isLightMode ? '1px solid rgba(196,181,253,0.4)' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLightMode ? '#4c1d95' : '#9ca3af',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleStaffSubmit} className="space-y-4">
+                  {/* Name/email summary */}
+                  <div
+                    className="rounded-xl border p-3 flex items-center gap-3"
+                    style={{
+                      borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)',
+                      background: isLightMode ? 'rgba(109,40,217,0.06)' : 'rgba(255,255,255,0.04)',
+                    }}
+                  >
+                    <div className="p-2 rounded-lg bg-blue-500/20 border border-blue-500/30 shrink-0">
+                      <User size={15} className="text-blue-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate" style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}>
+                        {staffFormData.name}
+                      </p>
+                      <p className="text-xs truncate" style={{ color: isLightMode ? '#6b7280' : '#9ca3af' }}>
+                        {staffFormData.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <CredentialRow label="Staff ID" value={staffFormData.studentId} field="id"       mono />
+                  <CredentialRow label="Password" value={staffFormData.password}  field="password" mono />
+
+                  <button
+                    type="button"
+                    onClick={handleRegenerateCredentials}
+                    className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border transition-all hover:opacity-80"
+                    style={{
+                      borderColor: isLightMode ? 'rgba(196,181,253,0.4)' : 'rgba(255,255,255,0.1)',
+                      color: isLightMode ? '#6b7280' : '#9ca3af',
+                      background: 'transparent',
+                    }}
+                  >
+                    <RefreshCw size={11} /> Regenerate credentials
+                  </button>
+
+                  <div
+                    className="p-3 rounded-xl"
+                    style={{
+                      background: isLightMode ? 'rgba(245,158,11,0.08)' : 'rgba(245,158,11,0.08)',
+                      border: isLightMode ? '1px solid rgba(245,158,11,0.3)' : '1px solid rgba(245,158,11,0.2)',
+                    }}
+                  >
+                    <p className="text-xs" style={{ color: isLightMode ? '#92400e' : '#fbbf24' }}>
+                      ⚠️ Make sure to copy and securely share these credentials before closing.
+                    </p>
+                  </div>
+
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="submit"
+                      className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
+                      style={{ background: 'linear-gradient(135deg, #3b82f6, #06b6d4)' }}
+                    >
+                      Create Staff Account
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStaffStep(1)}
+                      className="px-5 py-2.5 rounded-xl text-sm font-medium transition-all hover:opacity-80"
+                      style={{
+                        background: isLightMode ? 'rgba(237,233,254,0.7)' : 'rgba(255,255,255,0.06)',
+                        border: isLightMode ? '1px solid rgba(196,181,253,0.4)' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLightMode ? '#4c1d95' : '#9ca3af',
+                      }}
+                    >
+                      ← Back
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         </div>,

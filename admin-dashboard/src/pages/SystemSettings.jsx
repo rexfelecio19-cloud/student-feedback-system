@@ -1,31 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings, Sun, Moon, UserPlus, X, Lock, User, Bell, Info, Mail, Database, Shield, Check, Copy, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { Settings, Sun, Moon, X, Lock, User, Bell, Info, Mail, Database, Shield, Eye, EyeOff } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import api, { analyticsAPI, categoryAPI, userAPI } from '../services/api';
-
-// ── Auto-generation helpers ──
-const generateStaffId = () => {
-  const digits = Math.floor(100000 + Math.random() * 900000).toString();
-  return `STAFF-${digits}`;
-};
-
-const generateStrongPassword = () => {
-  const upper   = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const lower   = 'abcdefghjkmnpqrstuvwxyz';
-  const digits  = '23456789';
-  const special = '!@#$%&*';
-  const all     = upper + lower + digits + special;
-  let pwd = [
-    upper[Math.floor(Math.random() * upper.length)],
-    lower[Math.floor(Math.random() * lower.length)],
-    digits[Math.floor(Math.random() * digits.length)],
-    special[Math.floor(Math.random() * special.length)],
-  ];
-  for (let i = 0; i < 8; i++) pwd.push(all[Math.floor(Math.random() * all.length)]);
-  return pwd.sort(() => Math.random() - 0.5).join('');
-};
+import api, { analyticsAPI, categoryAPI } from '../services/api';
 
 const SystemSettings = () => {
   const { theme, toggleTheme } = useTheme();
@@ -33,11 +11,7 @@ const SystemSettings = () => {
 
   const isAdmin = user?.role === 'admin';
 
-  const [showStaffModal,    setShowStaffModal]    = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [staffStep,         setStaffStep]         = useState(1);
-  const [staffFormData,     setStaffFormData]     = useState({ name: '', email: '', password: '', studentId: '' });
-  const [copiedField,       setCopiedField]       = useState(null);
   const [mounted,           setMounted]           = useState(false);
 
   const [passwordFormData, setPasswordFormData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -64,13 +38,13 @@ const SystemSettings = () => {
   }, []);
 
   useEffect(() => {
-    if (showStaffModal || showPasswordModal) {
+    if (showPasswordModal) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
-  }, [showStaffModal, showPasswordModal]);
+  }, [showPasswordModal]);
 
   const fetchSystemStats = async () => {
     setStatsLoading(true);
@@ -78,7 +52,6 @@ const SystemSettings = () => {
       const [analyticsRes, categoriesRes] = await Promise.all([
         analyticsAPI.getDashboard(),
         categoryAPI.getAll(),
-        userAPI.getAll({ role: 'student' }),
       ]);
       const analytics  = analyticsRes.data.analytics;
       const categories = categoriesRes.data.categories || [];
@@ -92,63 +65,6 @@ const SystemSettings = () => {
       setSystemStats({ totalUsers: '--', totalFeedback: '--', totalCategories: '--' });
     } finally {
       setStatsLoading(false);
-    }
-  };
-
-  // ── Staff modal handlers ──
-  const handleOpenStaffModal = () => {
-    setStaffStep(1);
-    setStaffFormData({ name: '', email: '', password: generateStrongPassword(), studentId: generateStaffId() });
-    setShowStaffModal(true);
-  };
-
-  const handleCloseStaffModal = () => {
-    setShowStaffModal(false);
-    setStaffStep(1);
-    setCopiedField(null);
-    setStaffFormData({ name: '', email: '', password: '', studentId: '' });
-  };
-
-  const handleRegenerateCredentials = () => {
-    setStaffFormData(prev => ({ ...prev, password: generateStrongPassword(), studentId: generateStaffId() }));
-  };
-
-  const handleStaffNext = (e) => {
-    e.preventDefault();
-    if (!staffFormData.name.trim()) { alert('Please enter the full name.'); return; }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(staffFormData.email)) { alert('Please enter a valid email address.'); return; }
-    setStaffStep(2);
-  };
-
-  const handleCopyToClipboard = (value, field) => {
-    navigator.clipboard.writeText(value).then(() => {
-      setCopiedField(field);
-      setTimeout(() => setCopiedField(null), 2000);
-    });
-  };
-
-  const handleStaffSubmit = async (e) => {
-    e.preventDefault();
-    const payload = {
-      name:      staffFormData.name.trim(),
-      email:     staffFormData.email.trim().toLowerCase(),
-      password:  staffFormData.password,
-      studentId: staffFormData.studentId,
-    };
-    try {
-      await api.post('/auth/create-staff', payload);
-      alert(
-        'Staff account created successfully!\n\n' +
-        'Login Credentials:\n' +
-        'Email: '    + payload.email    + '\n' +
-        'Staff ID: ' + payload.studentId + '\n' +
-        'Password: ' + payload.password
-      );
-      handleCloseStaffModal();
-      fetchSystemStats();
-    } catch (error) {
-      alert('Error: ' + (error.response?.data?.message || error.response?.data?.error || 'Failed to create staff account'));
     }
   };
 
@@ -213,27 +129,6 @@ const SystemSettings = () => {
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   };
 
-  const CredentialRow = ({ label, value, field, mono = false }) => (
-    <div className="rounded-lg border p-3 flex items-center justify-between gap-3" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--table-header-bg)' }}>
-      <div className="min-w-0">
-        <p className="text-app-tertiary text-[10px] uppercase tracking-wider mb-0.5">{label}</p>
-        <p className={`text-app-primary text-sm font-semibold truncate ${mono ? 'font-mono tracking-wide' : ''}`}>{value}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => handleCopyToClipboard(value, field)}
-        className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-all"
-        style={{
-          borderColor: copiedField === field ? 'rgb(34 197 94 / 0.4)' : 'var(--card-border)',
-          color: copiedField === field ? 'rgb(74 222 128)' : 'var(--text-secondary)',
-          backgroundColor: copiedField === field ? 'rgb(34 197 94 / 0.1)' : 'transparent',
-        }}
-      >
-        {copiedField === field ? <><Check size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
-      </button>
-    </div>
-  );
-
   // ── Reusable password input with show/hide toggle ──
   const PasswordInput = ({ placeholder, value, onChange, show, onToggle }) => (
     <div className="relative">
@@ -272,11 +167,6 @@ const SystemSettings = () => {
               : 'Manage your account information and view system details.'}
           </p>
         </div>
-        {isAdmin && (
-          <button onClick={handleOpenStaffModal} className="flex items-center gap-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-4 py-2 rounded-lg hover:opacity-90 transition-opacity text-sm">
-            <UserPlus size={16} /> Add Staff
-          </button>
-        )}
       </div>
 
       {/* ===== ACCOUNT INFORMATION ===== */}
@@ -315,7 +205,6 @@ const SystemSettings = () => {
             </span>
           </div>
           <div className="ml-auto shrink-0">
-            {/* ── pointer-events-auto ensures the button is always clickable ── */}
             <button
               onClick={handleOpenPasswordModal}
               style={{ position: 'relative', zIndex: 10, pointerEvents: 'auto' }}
@@ -492,83 +381,6 @@ const SystemSettings = () => {
                 <button type="button" onClick={handleClosePasswordModal} className="px-6 py-2 bg-card text-app-primary rounded-lg hover:bg-card-hover">Cancel</button>
               </div>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* ===== STAFF CREATION MODAL — admin only ===== */}
-      {isAdmin && mounted && showStaffModal && createPortal(
-        <div style={overlayStyle}>
-          <div className="bg-modal rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl">
-            <div className="flex justify-between items-center mb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-blue-500/20"><UserPlus className="w-5 h-5 text-blue-400" /></div>
-                <h2 className="text-2xl font-bold text-app-primary">Create Staff Account</h2>
-              </div>
-              <button onClick={handleCloseStaffModal} className="text-app-secondary hover:text-app-primary"><X size={24} /></button>
-            </div>
-
-            <div className="flex items-center gap-2 mb-6">
-              {[1, 2].map((s) => (
-                <React.Fragment key={s}>
-                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${staffStep >= s ? 'bg-blue-500 text-white' : 'bg-white/10 text-app-tertiary'}`}>{s}</div>
-                  {s < 2 && <div className={`h-0.5 flex-1 rounded transition-colors ${staffStep > 1 ? 'bg-blue-500' : 'bg-white/10'}`} />}
-                </React.Fragment>
-              ))}
-              <span className="ml-2 text-xs text-app-tertiary whitespace-nowrap">
-                {staffStep === 1 ? 'Basic Info' : 'Review Credentials'}
-              </span>
-            </div>
-
-            {staffStep === 1 ? (
-              <form onSubmit={handleStaffNext} className="space-y-4">
-                <div>
-                  <label className="block text-app-secondary mb-2">Full Name *</label>
-                  <input type="text" required placeholder="e.g. John Doe"
-                    className="w-full px-4 py-2 bg-input border rounded-lg placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-app-primary"
-                    value={staffFormData.name}
-                    onChange={(e) => setStaffFormData({ ...staffFormData, name: e.target.value })} />
-                </div>
-                <div>
-                  <label className="block text-app-secondary mb-2">Email Address *</label>
-                  <input type="email" required placeholder="e.g. staff@schoolname.edu"
-                    className="w-full px-4 py-2 bg-input border rounded-lg placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-app-primary"
-                    value={staffFormData.email}
-                    onChange={(e) => setStaffFormData({ ...staffFormData, email: e.target.value })} />
-                </div>
-                <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                  <p className="text-app-tertiary text-xs">ℹ️ Staff ID and password will be auto-generated in the next step.</p>
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button type="submit" className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-6 py-2 rounded-lg hover:opacity-90 font-semibold">Next →</button>
-                  <button type="button" onClick={handleCloseStaffModal} className="px-6 py-2 bg-card text-app-primary rounded-lg hover:bg-card-hover">Cancel</button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleStaffSubmit} className="space-y-4">
-                <div className="rounded-lg border p-3 flex items-center gap-3" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--table-header-bg)' }}>
-                  <div className="p-2 rounded-lg bg-blue-500/20 shrink-0"><User size={16} className="text-blue-400" /></div>
-                  <div className="min-w-0">
-                    <p className="text-app-primary text-sm font-semibold truncate">{staffFormData.name}</p>
-                    <p className="text-app-secondary text-xs truncate">{staffFormData.email}</p>
-                  </div>
-                </div>
-                <CredentialRow label="Staff ID" value={staffFormData.studentId} field="id"       mono />
-                <CredentialRow label="Password" value={staffFormData.password}  field="password" mono />
-                <button type="button" onClick={handleRegenerateCredentials}
-                  className="flex items-center gap-2 text-xs text-app-tertiary hover:text-app-primary px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 transition-all">
-                  <RefreshCw size={11} /> Regenerate credentials
-                </button>
-                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                  <p className="text-amber-400/80 text-xs">⚠️ Make sure to copy and securely share these credentials before closing.</p>
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button type="submit" className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-6 py-2 rounded-lg hover:opacity-90 font-semibold">Create Staff Account</button>
-                  <button type="button" onClick={() => setStaffStep(1)} className="px-6 py-2 bg-card text-app-primary rounded-lg hover:bg-card-hover">← Back</button>
-                </div>
-              </form>
-            )}
           </div>
         </div>,
         document.body

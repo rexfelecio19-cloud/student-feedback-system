@@ -59,8 +59,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "b2a1af12-1e62-4518-815b-d7b2443712e3"
+        "projectId": "6f5641f7-96c6-4cc2-bf6a-eafd0b070866"
       }
-    }
+    },
+    "owner": "pogoy-cristine"
   }
 }
