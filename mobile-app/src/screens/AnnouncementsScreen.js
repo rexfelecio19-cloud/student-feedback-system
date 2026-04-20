@@ -116,7 +116,7 @@ const AnnouncementsScreen = ({ navigation }) => {
                       </View>
                       <Text style={styles.cardDate}>
                         {formatDate(item.createdAt)}
-                        {item.createdBy?.name ? ` · ${item.createdBy.name}` : ''}
+                       
                       </Text>
                     </View>
                   </View>

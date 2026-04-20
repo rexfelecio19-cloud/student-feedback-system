@@ -18,8 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import lasLogo from '../las.png';
-import { feedbackAPI, messagesAPI, supportAPI, userAPI } from '../services/api';
-import { getSchedules } from '../utils/scheduleHelpers';
+import { feedbackAPI, messagesAPI, supportAPI, userAPI, schedulesAPI } from '../services/api';
 import NotificationBell from './NotificationBell';
 
 /* ─── Google Fonts injection ─────────────────────────────────────────────── */
@@ -312,19 +311,25 @@ const Sidebar = () => {
     localStorage.setItem('themeMode', next ? 'light' : 'dark');
   };
 
-  const computeScheduleBadge = () => {
-    const schedules = getSchedules();
-    const now = new Date();
+  // ── UPDATED: now fetches from backend instead of localStorage ──
+  const computeScheduleBadge = async () => {
     const isOnSchedulesPage = window.location.pathname === '/schedules';
     if (isOnSchedulesPage) {
       setDueSoonCount(0);
       return;
     }
-    const count = schedules.filter(s => {
-      const diff = (new Date(s.date) - now) / (1000 * 60 * 60 * 24);
-      return diff <= 1;
-    }).length;
-    setDueSoonCount(count);
+    try {
+      const res = await schedulesAPI.getAll();
+      const schedules = res.data.schedules || [];
+      const now = new Date();
+      const count = schedules.filter(s => {
+        const diff = (new Date(s.date) - now) / (1000 * 60 * 60 * 24);
+        return diff <= 1;
+      }).length;
+      setDueSoonCount(count);
+    } catch (err) {
+      console.error('Failed to fetch schedules for badge:', err);
+    }
   };
 
   const computeDmCount = async () => {
@@ -484,11 +489,11 @@ const Sidebar = () => {
         { name: 'Manage Users',      path: '/students',        icon: Users,         badge: newUsersCount },
       ],
     },
-    // ── NEW: Schedule section for admin ──
     {
       label: 'Schedule',
       items: [
-        { name: 'My Schedules', path: '/schedules', icon: CalendarClock, badge: dueSoonCount },
+        // ── UPDATED: "Schedules" for admin, "My Schedules" for staff ──
+        { name: 'Schedules', path: '/schedules', icon: CalendarClock, badge: dueSoonCount },
       ],
     },
     {

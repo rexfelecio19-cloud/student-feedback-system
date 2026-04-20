@@ -56,6 +56,15 @@ const isPendingFor3Days = (item) => {
   return diffDays >= 3;
 };
 
+// ── Helper: check if a feedback is Under Review for 7+ days ──
+const isUnderReview7Days = (item) => {
+  if (item.status !== 'Under Review') return false;
+  const created = new Date(item.createdAt);
+  const now = new Date();
+  const diffDays = (now - created) / (1000 * 60 * 60 * 24);
+  return diffDays >= 7;
+};
+
 const DUE_BADGE = {
   'overdue':   { label: '⚠ Overdue',   cls: 'bg-red-500/20 text-red-300 border border-red-500/30' },
   'due-today': { label: '⏰ Due Today', cls: 'bg-orange-500/20 text-orange-300 border border-orange-500/30' },
@@ -520,6 +529,9 @@ const FeedbackManagement = () => {
   // ── Pending 3+ Days filter state ──
   const [showPending3Days, setShowPending3Days] = useState(false);
 
+  // ── Under Review 7+ Days filter state ──
+  const [showUnderReview7Days, setShowUnderReview7Days] = useState(false);
+
   // ── Activity Log Modal state ──
   const [showActivityLog, setShowActivityLog] = useState(false);
   const [activityLogFeedback, setActivityLogFeedback] = useState(null);
@@ -559,19 +571,19 @@ const FeedbackManagement = () => {
     fetchCategories();
   }, []);
 
-useEffect(() => {
-  if (!newStatus) return;
-  const match = templates.find(t => {
-    const title = t.title?.toLowerCase() || '';
-    const status = newStatus.toLowerCase();
-    return title.includes(status) || title.includes(status.replace(' ', ''));
-  });
-  if (match) {
-    setAdminComment(match.body);
-  } else {
-    setAdminComment('');
-  }
-}, [newStatus, templates]);
+  useEffect(() => {
+    if (!newStatus) return;
+    const match = templates.find(t => {
+      const title = t.title?.toLowerCase() || '';
+      const status = newStatus.toLowerCase();
+      return title.includes(status) || title.includes(status.replace(' ', ''));
+    });
+    if (match) {
+      setAdminComment(match.body);
+    } else {
+      setAdminComment('');
+    }
+  }, [newStatus, templates]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -775,8 +787,9 @@ useEffect(() => {
     ? categories.find(c => c._id === categoryFilter)
     : null;
 
-  // ── Compute pending3DaysCount for badge display ──
-  const pending3DaysCount = feedback.filter(isPendingFor3Days).length;
+  // ── Compute counts for badge display ──
+  const pending3DaysCount    = feedback.filter(isPendingFor3Days).length;
+  const underReview7DaysCount = feedback.filter(isUnderReview7Days).length;
 
   const filteredFeedback = feedback.filter((item) => {
     const matchesSearch =
@@ -790,7 +803,9 @@ useEffect(() => {
     const to = dateTo ? new Date(dateTo + 'T23:59:59') : null;
     // ── Pending 3+ Days filter ──
     const matchesPending3Days = !showPending3Days || isPendingFor3Days(item);
-    return matchesSearch && matchesStatus && matchesCategory && (from ? itemDate >= from : true) && (to ? itemDate <= to : true) && matchesPending3Days;
+    // ── Under Review 7+ Days filter ──
+    const matchesUnderReview7Days = !showUnderReview7Days || isUnderReview7Days(item);
+    return matchesSearch && matchesStatus && matchesCategory && (from ? itemDate >= from : true) && (to ? itemDate <= to : true) && matchesPending3Days && matchesUnderReview7Days;
   });
 
   const activeStatus = statusFilter === null ? null : statusFilter;
@@ -810,7 +825,7 @@ useEffect(() => {
   }
 
   return (
-   <div className="p-6 space-y-5" style={{ marginTop: '-1.2rem' }}>
+    <div className="p-6 space-y-5" style={{ marginTop: '-1.2rem' }}>
       <style>{`.feedback-search-input::placeholder { color: #1e1b4b !important; opacity: 0.5 !important; }`}</style>
 
       {/* ── Header ── */}
@@ -989,23 +1004,9 @@ useEffect(() => {
           style={
             showPending3Days
               ? isLightMode
-                ? {
-                    background: 'rgba(234,88,12,0.15)',
-                    borderColor: 'rgba(234,88,12,0.5)',
-                    color: '#c2410c',
-                    boxShadow: '0 2px 12px rgba(234,88,12,0.2)',
-                  }
-                : {
-                    background: 'rgba(234,88,12,0.2)',
-                    borderColor: 'rgba(234,88,12,0.5)',
-                    color: '#fb923c',
-                    boxShadow: '0 2px 12px rgba(234,88,12,0.15)',
-                  }
-              : {
-                  background: isLightMode ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.05)',
-                  borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)',
-                  color: isLightMode ? '#4c1d95' : '#9ca3af',
-                }
+                ? { background: 'rgba(234,88,12,0.15)', borderColor: 'rgba(234,88,12,0.5)', color: '#c2410c', boxShadow: '0 2px 12px rgba(234,88,12,0.2)' }
+                : { background: 'rgba(234,88,12,0.2)', borderColor: 'rgba(234,88,12,0.5)', color: '#fb923c', boxShadow: '0 2px 12px rgba(234,88,12,0.15)' }
+              : { background: isLightMode ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.05)', borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)', color: isLightMode ? '#4c1d95' : '#9ca3af' }
           }
         >
           <AlertTriangle className="w-4 h-4" />
@@ -1015,17 +1016,39 @@ useEffect(() => {
               className="text-xs px-1.5 py-0.5 rounded-full font-bold"
               style={
                 showPending3Days
-                  ? {
-                      background: isLightMode ? 'rgba(234,88,12,0.2)' : 'rgba(251,146,60,0.25)',
-                      color: isLightMode ? '#c2410c' : '#fb923c',
-                    }
-                  : {
-                      background: isLightMode ? 'rgba(234,88,12,0.12)' : 'rgba(251,146,60,0.15)',
-                      color: isLightMode ? '#ea580c' : '#fb923c',
-                    }
+                  ? { background: isLightMode ? 'rgba(234,88,12,0.2)' : 'rgba(251,146,60,0.25)', color: isLightMode ? '#c2410c' : '#fb923c' }
+                  : { background: isLightMode ? 'rgba(234,88,12,0.12)' : 'rgba(251,146,60,0.15)', color: isLightMode ? '#ea580c' : '#fb923c' }
               }
             >
               {pending3DaysCount}
+            </span>
+          )}
+        </button>
+
+        {/* ── Under Review 7+ Days Filter Button ── */}
+        <button
+          onClick={() => setShowUnderReview7Days(!showUnderReview7Days)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all"
+          style={
+            showUnderReview7Days
+              ? isLightMode
+                ? { background: 'rgba(37,99,235,0.15)', borderColor: 'rgba(37,99,235,0.5)', color: '#1d4ed8', boxShadow: '0 2px 12px rgba(37,99,235,0.2)' }
+                : { background: 'rgba(59,130,246,0.2)', borderColor: 'rgba(59,130,246,0.5)', color: '#60a5fa', boxShadow: '0 2px 12px rgba(59,130,246,0.15)' }
+              : { background: isLightMode ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.05)', borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)', color: isLightMode ? '#4c1d95' : '#9ca3af' }
+          }
+        >
+          <Clock className="w-4 h-4" />
+          <span>Under Review 7+ Days</span>
+          {underReview7DaysCount > 0 && (
+            <span
+              className="text-xs px-1.5 py-0.5 rounded-full font-bold"
+              style={
+                showUnderReview7Days
+                  ? { background: isLightMode ? 'rgba(37,99,235,0.2)' : 'rgba(96,165,250,0.25)', color: isLightMode ? '#1d4ed8' : '#60a5fa' }
+                  : { background: isLightMode ? 'rgba(37,99,235,0.12)' : 'rgba(96,165,250,0.15)', color: isLightMode ? '#2563eb' : '#60a5fa' }
+              }
+            >
+              {underReview7DaysCount}
             </span>
           )}
         </button>
@@ -1036,16 +1059,8 @@ useEffect(() => {
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all"
           style={
             (dateFrom || dateTo)
-              ? {
-                  background: 'rgba(139,92,246,0.15)',
-                  borderColor: 'rgba(109,40,217,0.4)',
-                  color: isLightMode ? '#6d28d9' : '#a78bfa',
-                }
-              : {
-                  background: isLightMode ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.05)',
-                  borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)',
-                  color: isLightMode ? '#4c1d95' : '#9ca3af',
-                }
+              ? { background: 'rgba(139,92,246,0.15)', borderColor: 'rgba(109,40,217,0.4)', color: isLightMode ? '#6d28d9' : '#a78bfa' }
+              : { background: isLightMode ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.05)', borderColor: isLightMode ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.1)', color: isLightMode ? '#4c1d95' : '#9ca3af' }
           }
         >
           <Calendar className="w-4 h-4" />
@@ -1077,6 +1092,7 @@ useEffect(() => {
         )}
         {(dateFrom || dateTo) && <span className="ml-2 text-violet-400">· {dateFrom || '…'} → {dateTo || '…'}</span>}
         {showPending3Days && <span className="ml-2 text-orange-400">· ⚠ Pending 3+ days</span>}
+        {showUnderReview7Days && <span className="ml-2 text-blue-400">· 🕐 Under Review 7+ days</span>}
       </p>
 
       {/* ── Table ── */}
@@ -1122,21 +1138,11 @@ useEffect(() => {
                           </div>
                         )}
                         {isAnonymousHidden ? (
-                          <div style={{
-                            width: 34, height: 34, borderRadius: '50%',
-                            background: 'rgba(255,255,255,0.08)',
-                            border: '2px solid rgba(255,255,255,0.15)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            flexShrink: 0, fontSize: 16,
-                          }}>
+                          <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: '2px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 16 }}>
                             🕵️
                           </div>
                         ) : (
-                          <StudentAvatar
-                            src={item.student?.profilePicture}
-                            name={item.student?.name}
-                            size={34}
-                          />
+                          <StudentAvatar src={item.student?.profilePicture} name={item.student?.name} size={34} />
                         )}
                         <div>
                           {isAnonymousHidden ? (
@@ -1171,9 +1177,7 @@ useEffect(() => {
                           <span className="truncate">{item.category?.name}</span>
                         </span>
                         {isOthers && item.otherSpecification && (
-                          <span className="text-xs text-gray-400 px-3 italic truncate">
-                            "{item.otherSpecification}"
-                          </span>
+                          <span className="text-xs text-gray-400 px-3 italic truncate">"{item.otherSpecification}"</span>
                         )}
                       </div>
                     </td>
@@ -1233,7 +1237,6 @@ useEffect(() => {
                             </span>
                           )}
                         </button>
-                        {/* ── Delete button: hidden for staff, visible only for admin ── */}
                         {isAdmin && (
                           <button onClick={() => handleDelete(item._id)} title="Delete"
                             className="p-2 rounded-lg text-red-400 hover:text-white hover:bg-red-500 border border-red-500/30 hover:border-red-500 transition-all">
@@ -1263,19 +1266,9 @@ useEffect(() => {
             <div className="flex items-center justify-between px-5 py-3 border-b border-white/10 shrink-0">
               <div className="flex items-center gap-3">
                 {selectedFeedback.isAnonymous && !isAdmin ? (
-                  <div style={{
-                    width: 38, height: 38, borderRadius: '50%',
-                    background: 'rgba(255,255,255,0.08)',
-                    border: '2px solid rgba(255,255,255,0.15)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 18, flexShrink: 0,
-                  }}>🕵️</div>
+                  <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: '2px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>🕵️</div>
                 ) : (
-                  <StudentAvatar
-                    src={selectedFeedback.student?.profilePicture}
-                    name={selectedFeedback.student?.name}
-                    size={38}
-                  />
+                  <StudentAvatar src={selectedFeedback.student?.profilePicture} name={selectedFeedback.student?.name} size={38} />
                 )}
                 <div>
                   <h2 className="text-base font-bold" style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}>Feedback Details</h2>
@@ -1287,7 +1280,7 @@ useEffect(() => {
                 {(() => { const ds = getDueStatus(selectedFeedback); const db = ds ? DUE_BADGE[ds] : null;
                   return db ? <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${db.cls}`}>{db.label}</span> : null;
                 })()}
-              <button onClick={() => { setShowModal(false); window.dispatchEvent(new CustomEvent('feedbackModalOpen', { detail: { open: false } })); }} className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-all">
+                <button onClick={() => { setShowModal(false); window.dispatchEvent(new CustomEvent('feedbackModalOpen', { detail: { open: false } })); }} className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-all">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -1314,9 +1307,9 @@ useEffect(() => {
                         ? `Specified: "${selectedFeedback.otherSpecification}"`
                         : null,
                     },
-                 { label: 'Teacher', value: selectedFeedback.teacherName || 'None' },
+                    { label: 'Teacher', value: selectedFeedback.teacherName || 'None' },
                     selectedFeedback.location ? { label: 'Location', value: `📍 ${selectedFeedback.location}` } : null,
-                   selectedFeedback.dateTime ? { label: 'Class Date & Time', value: `🕐 ${selectedFeedback.dateTime.replace(/&#x2F;/g, '/')}` } : null,
+                    selectedFeedback.dateTime ? { label: 'Class Date & Time', value: `🕐 ${selectedFeedback.dateTime.replace(/&#x2F;/g, '/')}` } : null,
                     { label: 'Submitted', value: new Date(selectedFeedback.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) },
                     selectedFeedback.lastUpdatedBy ? {
                       label: 'Last Updated By',
@@ -1330,35 +1323,19 @@ useEffect(() => {
                         key={i}
                         onClick={(e) => handleOpenActivityLog(selectedFeedback, e)}
                         className="rounded-lg px-3 py-2 text-left w-full transition-all group/trigger"
-                        style={{
-                          background: isLightMode ? 'rgba(109,40,217,0.06)' : 'rgba(255,255,255,0.04)',
-                          border: isLightMode ? '1.5px solid #c4b5fd' : '1px solid rgba(255,255,255,0.08)',
-                          cursor: 'pointer',
-                        }}
-                        onMouseEnter={e => {
-                          e.currentTarget.style.background = isLightMode ? 'rgba(109,40,217,0.12)' : 'rgba(139,92,246,0.1)';
-                          e.currentTarget.style.border = isLightMode ? '1.5px solid rgba(109,40,217,0.5)' : '1px solid rgba(139,92,246,0.35)';
-                        }}
-                        onMouseLeave={e => {
-                          e.currentTarget.style.background = isLightMode ? 'rgba(109,40,217,0.06)' : 'rgba(255,255,255,0.04)';
-                          e.currentTarget.style.border = isLightMode ? '1.5px solid #c4b5fd' : '1px solid rgba(255,255,255,0.08)';
-                        }}
+                        style={{ background: isLightMode ? 'rgba(109,40,217,0.06)' : 'rgba(255,255,255,0.04)', border: isLightMode ? '1.5px solid #c4b5fd' : '1px solid rgba(255,255,255,0.08)', cursor: 'pointer' }}
+                        onMouseEnter={e => { e.currentTarget.style.background = isLightMode ? 'rgba(109,40,217,0.12)' : 'rgba(139,92,246,0.1)'; e.currentTarget.style.border = isLightMode ? '1.5px solid rgba(109,40,217,0.5)' : '1px solid rgba(139,92,246,0.35)'; }}
+                        onMouseLeave={e => { e.currentTarget.style.background = isLightMode ? 'rgba(109,40,217,0.06)' : 'rgba(255,255,255,0.04)'; e.currentTarget.style.border = isLightMode ? '1.5px solid #c4b5fd' : '1px solid rgba(255,255,255,0.08)'; }}
                       >
                         <div className="flex items-center justify-between">
-                          <p className="text-[9px] uppercase tracking-widest font-semibold mb-0.5" style={{ color: isLightMode ? '#4c1d95' : '#6b7280' }}>
-                            {field.label}
-                          </p>
+                          <p className="text-[9px] uppercase tracking-widest font-semibold mb-0.5" style={{ color: isLightMode ? '#4c1d95' : '#6b7280' }}>{field.label}</p>
                           <span className="text-[9px] flex items-center gap-0.5 opacity-0 group-hover/trigger:opacity-100 transition-opacity" style={{ color: isLightMode ? '#6d28d9' : '#a78bfa' }}>
                             <Clock size={9} /> View Log
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="text-sm font-medium leading-snug group-hover/trigger:text-violet-400 transition-colors" style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}>
-                            {field.value}
-                          </p>
-                          {field.badge && (
-                            <span className="text-[10px] bg-violet-500/30 text-violet-300 px-1.5 py-0.5 rounded-full capitalize">{field.badge}</span>
-                          )}
+                          <p className="text-sm font-medium leading-snug group-hover/trigger:text-violet-400 transition-colors" style={{ color: isLightMode ? '#1e1b4b' : '#ffffff' }}>{field.value}</p>
+                          {field.badge && <span className="text-[10px] bg-violet-500/30 text-violet-300 px-1.5 py-0.5 rounded-full capitalize">{field.badge}</span>}
                         </div>
                       </button>
                     ) : (
@@ -1426,17 +1403,17 @@ useEffect(() => {
                   <div className="mb-3">
                     <p className="text-[9px] uppercase tracking-widest font-semibold mb-1" style={{ color: isLightMode ? '#4c1d95' : '#6b7280' }}>New Status</p>
                     <select className="modal-status-select w-full px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-all" style={selectStyle} value={newStatus} onChange={(e) => setNewStatus(e.target.value)}
-  disabled={selectedFeedback.status === 'Resolved' || selectedFeedback.status === 'Rejected'}>
-  <option value="Pending" style={optionStyle}>Pending</option>
-  <option value="Under Review" style={optionStyle}>Under Review</option>
-  <option value="Rejected" style={optionStyle}>Rejected</option>
-  <option value="Resolved" style={optionStyle}>Resolved</option>
-</select>
-{(selectedFeedback.status === 'Resolved' || selectedFeedback.status === 'Rejected') && (
-  <p className="text-xs mt-1" style={{ color: '#ef4444' }}>
-    This feedback is {selectedFeedback.status.toLowerCase()} and can no longer be updated.
-  </p>
-)}
+                      disabled={selectedFeedback.status === 'Resolved' || selectedFeedback.status === 'Rejected'}>
+                      <option value="Pending" style={optionStyle}>Pending</option>
+                      <option value="Under Review" style={optionStyle}>Under Review</option>
+                      <option value="Rejected" style={optionStyle}>Rejected</option>
+                      <option value="Resolved" style={optionStyle}>Resolved</option>
+                    </select>
+                    {(selectedFeedback.status === 'Resolved' || selectedFeedback.status === 'Rejected') && (
+                      <p className="text-xs mt-1" style={{ color: '#ef4444' }}>
+                        This feedback is {selectedFeedback.status.toLowerCase()} and can no longer be updated.
+                      </p>
+                    )}
                   </div>
                   <div className="mb-2">
                     <p className="text-[9px] uppercase tracking-widest font-semibold mb-1" style={{ color: isLightMode ? '#4c1d95' : '#6b7280' }}>
@@ -1449,13 +1426,13 @@ useEffect(() => {
                   </div>
                 </div>
                 <div className="mt-auto flex flex-col gap-2">
-                 <button onClick={handleUpdateStatus}
-  disabled={selectedFeedback.status === 'Resolved' || selectedFeedback.status === 'Rejected'}
+                  <button onClick={handleUpdateStatus}
+                    disabled={selectedFeedback.status === 'Resolved' || selectedFeedback.status === 'Rejected'}
                     className="w-full py-2.5 rounded-lg text-white font-semibold text-sm transition-all hover:opacity-90 active:scale-[0.98]"
                     style={{ background: 'linear-gradient(135deg, #7c3aed, #db2777)', boxShadow: '0 4px 20px rgba(124,58,237,0.4)' }}>
                     Update Feedback
                   </button>
-                 <button onClick={() => { setShowModal(false); window.dispatchEvent(new CustomEvent('feedbackModalOpen', { detail: { open: false } })); }}
+                  <button onClick={() => { setShowModal(false); window.dispatchEvent(new CustomEvent('feedbackModalOpen', { detail: { open: false } })); }}
                     className="w-full py-2 rounded-lg font-medium text-sm transition-all hover:bg-white/10"
                     style={{ background: isLightMode ? 'rgba(237,233,254,0.6)' : 'rgba(255,255,255,0.06)', border: isLightMode ? '1px solid rgba(196,181,253,0.4)' : '1px solid rgba(255,255,255,0.12)', color: isLightMode ? '#4c1d95' : '#d1d5db' }}>
                     Close

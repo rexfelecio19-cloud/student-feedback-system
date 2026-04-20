@@ -54,7 +54,7 @@ const Field = React.memo(({
       autoCapitalize={autoCapitalize || 'sentences'}
       autoCorrect={false}
       spellCheck={false}
-      textContentType={field === 'email' ? 'emailAddress' : 'none'}  // ← ADD THIS
+      textContentType={field === 'email' ? 'emailAddress' : 'none'}
     />
     {errors[field] && <Text style={styles.errorText}>⚠ {errors[field]}</Text>}
   </View>
@@ -64,7 +64,9 @@ const RegisterScreen = ({ navigation }) => {
   const [step, setStep] = useState('form');
 
   const [formData, setFormData] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
+    middleName: '',
     studentId: '',
     email: '',
     phoneNumber: '',
@@ -84,28 +86,35 @@ const RegisterScreen = ({ navigation }) => {
   const { setUser } = useAuth();
   const scrollRef   = useRef(null);
 
-  // ── UPDATED: only allow letters and spaces in name ──
-  const handleNameChange = (text) => {
-    const lettersOnly = text.replace(/[^a-zA-Z\s]/g, '');
-    handleChange('name', lettersOnly);
+  // ── Compose full name from parts ──
+  const getFullName = () => {
+    const { firstName, middleName, lastName } = formData;
+    const parts = [firstName.trim(), middleName.trim(), lastName.trim()].filter(Boolean);
+    return parts.join(' ');
   };
 
-  // ── UPDATED: student ID limited to exactly 8 chars format XX-XXXXX ──
+  // ── Name fields: letters only ──
+  const handleNamePartChange = (field, text) => {
+    const lettersOnly = text.replace(/[^a-zA-Z\s]/g, '');
+    handleChange(field, lettersOnly);
+  };
+
+  // ── UPDATED: student ID limited to exactly 9 chars format XX-XXXXXX ──
   const handleStudentIdChange = (text) => {
-    const digits = text.replace(/\D/g, '').slice(0, 7); // 7 digits = XX-XXXXX
+    const digits = text.replace(/\D/g, '').slice(0, 8); // 8 digits = XX-XXXXXX
     const formatted = digits.length > 2 ? digits.slice(0, 2) + '-' + digits.slice(2) : digits;
     setFormData(prev => ({ ...prev, studentId: formatted }));
     if (errors.studentId) setErrors(prev => ({ ...prev, studentId: null }));
   };
 
-  // ── UPDATED: phone number — user types last 9 digits, +639 is prefixed ──
+  // ── UPDATED: phone number — user types 10 digits, +63 is prefixed ──
   const handlePhoneChange = (text) => {
-    const digits = text.replace(/\D/g, '').slice(0, 9);
+    const digits = text.replace(/\D/g, '').slice(0, 10);
     setFormData(prev => ({ ...prev, phoneNumber: digits }));
     if (errors.phoneNumber) setErrors(prev => ({ ...prev, phoneNumber: null }));
   };
 
-  // ── UPDATED: section/block — only numbers 1-100 ──
+  // ── Section/block — only numbers 1-100 ──
   const handleSectionChange = (text) => {
     const digits = text.replace(/\D/g, '');
     const num = parseInt(digits, 10);
@@ -114,7 +123,8 @@ const RegisterScreen = ({ navigation }) => {
     }
   };
 
-  const validateEmail    = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  // ── UPDATED: only @gmail.com allowed ──
+  const validateEmail = (e) => /^[^\s@]+@gmail\.com$/.test(e);
 
   const validatePassword = (password) => ({
     hasUpper:   /[A-Z]/.test(password),
@@ -132,32 +142,44 @@ const RegisterScreen = ({ navigation }) => {
   const validate = () => {
     const newErrors = {};
 
-    // ── Name: letters only ──
-    if (!formData.name.trim()) {
-      newErrors.name = 'Full name is required';
-    } else if (/[^a-zA-Z\s]/.test(formData.name)) {
-      newErrors.name = 'Name must contain letters only';
+    // ── First Name ──
+    if (!formData.firstName.trim()) {
+      newErrors.firstName = 'First name is required';
+    } else if (/[^a-zA-Z\s]/.test(formData.firstName)) {
+      newErrors.firstName = 'First name must contain letters only';
     }
 
-    // ── Student ID: must be exactly XX-XXXXX (8 chars) ──
+    // ── Last Name ──
+    if (!formData.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+    } else if (/[^a-zA-Z\s]/.test(formData.lastName)) {
+      newErrors.lastName = 'Last name must contain letters only';
+    }
+
+    // ── Middle Name (optional but letters only if provided) ──
+    if (formData.middleName.trim() && /[^a-zA-Z\s]/.test(formData.middleName)) {
+      newErrors.middleName = 'Middle name must contain letters only';
+    }
+
+    // ── Student ID: must be exactly XX-XXXXXX (9 chars) ──
     if (!formData.studentId.trim()) {
       newErrors.studentId = 'Student ID is required';
-    } else if (!/^\d{2}-\d{5}$/.test(formData.studentId)) {
-      newErrors.studentId = 'Student ID must be in format XX-XXXXX (e.g. 23-01234)';
+    } else if (!/^\d{2}-\d{6}$/.test(formData.studentId)) {
+      newErrors.studentId = 'Student ID must be in format XX-XXXXXX (e.g. 23-918276)';
     }
 
-    // ── Email ──
+    // ── Email: must be @gmail.com ──
     if (!formData.email.trim()) {
       newErrors.email = 'Email is required';
     } else if (!validateEmail(formData.email)) {
-      newErrors.email = 'Enter a valid email address';
+      newErrors.email = 'Email must be a valid @gmail.com address';
     }
 
-    // ── Phone: must be exactly 9 digits (we prepend +639) ──
+    // ── Phone: must be exactly 10 digits (we prepend +63) ──
     if (!formData.phoneNumber.trim()) {
       newErrors.phoneNumber = 'Phone number is required';
-    } else if (formData.phoneNumber.length !== 9) {
-      newErrors.phoneNumber = 'Enter the last 9 digits of your PH number';
+    } else if (formData.phoneNumber.length !== 10) {
+      newErrors.phoneNumber = 'Enter 10 digits after +63';
     }
 
     // ── Section/Block: number 1-100 ──
@@ -193,10 +215,23 @@ const RegisterScreen = ({ navigation }) => {
     if (errors[field]) setErrors(prev => ({ ...prev, [field]: null }));
   };
 
-  const handleNext = () => {
+  // ── UPDATED: check duplicate phone before going to avatar step ──
+  const handleNext = async () => {
     Keyboard.dismiss();
     if (!validate()) return;
-    setStep('avatar');
+
+    setLoading(true);
+    try {
+      await axios.post(`${API_URL}/auth/check-phone`, {
+        phoneNumber: `+63${formData.phoneNumber}`,
+      });
+      setLoading(false);
+      setStep('avatar');
+    } catch (error) {
+      setLoading(false);
+      const message = error.response?.data?.message || 'Phone number already registered';
+      Alert.alert('Registration Failed', message);
+    }
   };
 
   const handlePickImage = async () => {
@@ -239,14 +274,17 @@ const RegisterScreen = ({ navigation }) => {
     try {
       const isLocalPhoto = avatarChoice?.uri && !avatarChoice.uri.startsWith('http');
 
+      // ── Compose full name to send to backend ──
+      const fullName = getFullName();
+
       // ── Build full PH phone number for submission ──
-      const fullPhoneNumber = `+639${formData.phoneNumber}`;
+      const fullPhoneNumber = `+63${formData.phoneNumber}`;
 
       let response;
 
       if (isLocalPhoto) {
         const form = new FormData();
-        form.append('name',        formData.name);
+        form.append('name',        fullName);
         form.append('studentId',   formData.studentId);
         form.append('email',       formData.email);
         form.append('phoneNumber', fullPhoneNumber);
@@ -265,7 +303,7 @@ const RegisterScreen = ({ navigation }) => {
         });
       } else {
         response = await axios.post(`${API_URL}/auth/register`, {
-          name:           formData.name,
+          name:           fullName,
           studentId:      formData.studentId,
           email:          formData.email,
           phoneNumber:    fullPhoneNumber,
@@ -308,7 +346,7 @@ const RegisterScreen = ({ navigation }) => {
   };
 
   const handleSkip = () => {
-    const autoAvatarUri = generateAutoAvatar(formData.name);
+    const autoAvatarUri = generateAutoAvatar(getFullName());
     handleRegister({ uri: autoAvatarUri });
   };
 
@@ -336,60 +374,87 @@ const RegisterScreen = ({ navigation }) => {
 
             <View style={styles.formContainer}>
 
-              {/* ── UPDATED: Name — letters only ── */}
+              {/* ── First Name ── */}
               <View style={styles.fieldWrap}>
                 <TextInput
-                  style={[styles.input, errors.name && styles.inputError]}
-                  placeholder="Full Name (letters only)"
+                  style={[styles.input, errors.firstName && styles.inputError]}
+                  placeholder="First Name (letters only)"
                   placeholderTextColor="#999"
-                  value={formData.name}
-                  onChangeText={handleNameChange}
+                  value={formData.firstName}
+                  onChangeText={(text) => handleNamePartChange('firstName', text)}
                   autoCapitalize="words"
                 />
-                {errors.name && <Text style={styles.errorText}>⚠ {errors.name}</Text>}
+                {errors.firstName && <Text style={styles.errorText}>⚠ {errors.firstName}</Text>}
               </View>
 
-              {/* ── UPDATED: Student ID — XX-XXXXX format (8 chars) ── */}
+              {/* ── Last Name ── */}
+              <View style={styles.fieldWrap}>
+                <TextInput
+                  style={[styles.input, errors.lastName && styles.inputError]}
+                  placeholder="Last Name (letters only)"
+                  placeholderTextColor="#999"
+                  value={formData.lastName}
+                  onChangeText={(text) => handleNamePartChange('lastName', text)}
+                  autoCapitalize="words"
+                />
+                {errors.lastName && <Text style={styles.errorText}>⚠ {errors.lastName}</Text>}
+              </View>
+
+              {/* ── Middle Name (optional) ── */}
+              <View style={styles.fieldWrap}>
+                <TextInput
+                  style={[styles.input, errors.middleName && styles.inputError]}
+                  placeholder="Middle Name (optional)"
+                  placeholderTextColor="#999"
+                  value={formData.middleName}
+                  onChangeText={(text) => handleNamePartChange('middleName', text)}
+                  autoCapitalize="words"
+                />
+                {errors.middleName && <Text style={styles.errorText}>⚠ {errors.middleName}</Text>}
+              </View>
+
+              {/* ── Student ID — XX-XXXXXX format (9 chars) ── */}
               <View style={styles.fieldWrap}>
                 <TextInput
                   style={[styles.input, errors.studentId && styles.inputError]}
-                  placeholder="Student ID (e.g. 23-01234)"
+                  placeholder="Student ID (e.g. 23-918276)"
                   placeholderTextColor="#999"
                   value={formData.studentId}
                   onChangeText={handleStudentIdChange}
                   keyboardType="numeric"
                   autoCapitalize="none"
-                  maxLength={8}
+                  maxLength={9}
                 />
                 {errors.studentId && <Text style={styles.errorText}>⚠ {errors.studentId}</Text>}
               </View>
 
-           <Field
-  field="email"
-  placeholder="Email"
-  keyboardType="email-address"
-  autoCapitalize="none"
-  formData={formData}
-  errors={errors}
-  handleChange={(field, value) =>
-    handleChange(field, field === 'email' ? value.toLowerCase() : value)
-  }
-/>
+              {/* ── Email — @gmail.com only ── */}
+              <Field
+                field="email"
+                placeholder="Email (@gmail.com only)"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                formData={formData}
+                errors={errors}
+                handleChange={(field, value) =>
+                  handleChange(field, field === 'email' ? value.toLowerCase() : value)
+                }
+              />
 
-              {/* ── UPDATED: Phone — +639 prefix embedded ── */}
+              {/* ── Phone — +63 prefix, 10 digits ── */}
               <View style={styles.fieldWrap}>
                 <View style={[styles.phoneWrap, errors.phoneNumber && styles.inputError]}>
                   <View style={styles.phonePrefix}>
-                    <Text style={styles.phonePrefixText}>+639</Text>
+                    <Text style={styles.phonePrefixText}>+63</Text>
                   </View>
                   <TextInput
                     style={styles.phoneInput}
-                    placeholder="XXXXXXXXX"
+                    placeholder="XXXXXXXXXX"
                     placeholderTextColor="#999"
                     value={formData.phoneNumber}
                     onChangeText={handlePhoneChange}
                     keyboardType="phone-pad"
-                    maxLength={9}
+                    maxLength={10}
                   />
                 </View>
                 {errors.phoneNumber && <Text style={styles.errorText}>⚠ {errors.phoneNumber}</Text>}
@@ -409,7 +474,7 @@ const RegisterScreen = ({ navigation }) => {
                 </Picker>
               </View>
 
-              {/* ── UPDATED: Block — numbers 1-100 only ── */}
+              {/* ── Block — numbers 1-100 only ── */}
               <View style={styles.fieldWrap}>
                 <TextInput
                   style={[styles.input, errors.section && styles.inputError]}
@@ -486,14 +551,16 @@ const RegisterScreen = ({ navigation }) => {
                 {errors.confirmPassword && <Text style={styles.errorText}>⚠ {errors.confirmPassword}</Text>}
               </View>
 
-              <TouchableOpacity onPress={handleNext} activeOpacity={0.8}>
+              <TouchableOpacity onPress={handleNext} disabled={loading} activeOpacity={0.8}>
                 <LinearGradient
                   colors={['#8B5CF6', '#EC4899']}
                   style={styles.registerButton}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Text style={styles.registerButtonText}>Next →</Text>
+                  <Text style={styles.registerButtonText}>
+                    {loading ? 'Checking...' : 'Next →'}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
 
@@ -529,7 +596,7 @@ const RegisterScreen = ({ navigation }) => {
           ) : (
             <View style={styles.autoAvatarWrap}>
               <Image
-                source={{ uri: generateAutoAvatar(formData.name) }}
+                source={{ uri: generateAutoAvatar(getFullName()) }}
                 style={styles.avatarPreview}
               />
               <View style={styles.autoAvatarBadge}>
@@ -674,8 +741,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginLeft: 4,
   },
-
-  // ── ADDED: Phone prefix styles ──
   phoneWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -703,7 +768,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
   },
-
   pickerContainer: {
     backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: 12,

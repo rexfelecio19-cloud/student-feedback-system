@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getSchedules, saveSchedules } from '../utils/scheduleHelpers';
 import { schedulesAPI } from '../services/api';
 import {
   CalendarCheck,
@@ -20,7 +19,7 @@ const SchedulesPage = () => {
   const isAdmin           = user?.role === 'admin';
 
   // ── State ──────────────────────────────────────────────────────────────
-  const [schedules,   setSchedules]   = useState(getSchedules);
+  const [schedules,   setSchedules]   = useState([]); // ← removed localStorage init
   const [loading,     setLoading]     = useState(true);
   const [editModal,   setEditModal]   = useState(null);
   const [editDate,    setEditDate]    = useState('');
@@ -35,12 +34,10 @@ const SchedulesPage = () => {
       setSchedules(res.data.schedules || []);
     } catch (err) {
       console.error('Failed to fetch schedules:', err);
-      // fallback to localStorage for staff if backend fails
-      if (!isAdmin) setSchedules(getSchedules());
     } finally {
       setLoading(false);
     }
-  }, [isAdmin]);
+  }, []);
 
   useEffect(() => {
     fetchSchedules();
@@ -49,16 +46,7 @@ const SchedulesPage = () => {
     return () => window.removeEventListener('schedulesUpdated', onUpdate);
   }, [fetchSchedules]);
 
-  // ── Delete ─────────────────────────────────────────────────────────────
-  // Original localStorage delete — kept for any legacy callers
-  const deleteSchedule = (feedbackId) => {
-    if (!window.confirm('Delete this schedule?')) return;
-    const updated = schedules.filter(s => s.feedbackId !== feedbackId);
-    saveSchedules(updated);
-    setSchedules(updated);
-  };
-
-  // Backend delete — used in the rendered list
+  // ── Backend delete — used in the rendered list ─────────────────────────
   const deleteScheduleById = async (id) => {
     if (!window.confirm('Delete this schedule?')) return;
     try {
@@ -78,26 +66,18 @@ const SchedulesPage = () => {
     setEditSuccess(false);
   };
 
-  // Original localStorage save — kept intact
   const handleSaveEdit = async () => {
     if (!editDate) return;
 
     try {
-      // Try backend first
       const res = await schedulesAPI.update(editModal._id, { date: editDate, note: editNote });
       setSchedules(prev =>
         prev.map(s => s._id === editModal._id ? res.data.schedule : s)
       );
       window.dispatchEvent(new Event('schedulesUpdated'));
     } catch {
-      // Fallback to localStorage if backend fails
-      const updated = schedules.map(s =>
-        s.feedbackId === editModal.feedbackId
-          ? { ...s, date: editDate, note: editNote }
-          : s
-      );
-      saveSchedules(updated);
-      setSchedules(updated);
+      alert('Failed to update schedule. Please try again.'); // ← replaced localStorage fallback
+      return;
     }
 
     setEditSuccess(true);

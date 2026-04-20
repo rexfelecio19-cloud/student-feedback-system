@@ -168,7 +168,7 @@ const HomeScreen = ({ navigation }) => {
 
           <View style={styles.headerRow}>
             <View style={styles.headerTextWrap}>
-              <Text style={styles.welcomeText}>Welcome back,</Text>
+              <Text style={styles.welcomeText}>Welcome,</Text>
               <Text style={styles.userName}>{user?.name}</Text>
             </View>
 
