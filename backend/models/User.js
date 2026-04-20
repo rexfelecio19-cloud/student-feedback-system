@@ -25,6 +25,8 @@ const userSchema = new mongoose.Schema({
   phoneNumber: {
     type: String,
     required: function() { return this.role === 'student'; },
+    unique: true,
+    sparse: true,
     trim: true
   },
   yearLevel: {
@@ -67,7 +69,7 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  fcmToken: {         
+  fcmToken: {
     type: String,
     default: null
   },

@@ -76,6 +76,10 @@ exports.register = async (req, res) => {
     if (existingEmail) {
       return res.status(400).json({ success: false, message: 'Email already registered' });
     }
+    const existingPhone = await User.findOne({ phoneNumber });
+if (existingPhone) {
+  return res.status(400).json({ success: false, message: 'Phone number already registered' });
+}
 
     // ✅ CHANGED: raised minimum password length from 6 to 8
     if (password.length < 8) {
