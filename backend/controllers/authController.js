@@ -77,9 +77,9 @@ exports.register = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email already registered' });
     }
     const existingPhone = await User.findOne({ phoneNumber });
-if (existingPhone) {
-  return res.status(400).json({ success: false, message: 'Phone number already registered' });
-}
+    if (existingPhone) {
+      return res.status(400).json({ success: false, message: 'Phone number already registered' });
+    }
 
     // ✅ CHANGED: raised minimum password length from 6 to 8
     if (password.length < 8) {
@@ -547,5 +547,20 @@ exports.createStaffAccounts = async (req, res) => {
       // ✅ CHANGED: hide error details in production
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
+  }
+};
+
+// @desc    Check if phone number is already registered
+// @route   POST /api/auth/check-phone
+exports.checkPhone = async (req, res) => {
+  try {
+    const { phoneNumber } = req.body;
+    const existing = await User.findOne({ phoneNumber });
+    if (existing) {
+      return res.status(400).json({ success: false, message: 'Phone number already registered' });
+    }
+    res.status(200).json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };

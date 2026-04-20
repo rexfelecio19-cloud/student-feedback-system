@@ -35,6 +35,9 @@ router.post('/register', strictLimiter, uploadProfile.single('profilePicture'), 
 // ✅ ADDED: strictLimiter (you already have authLimiter in server.js, this adds per-route protection too)
 router.post('/login', authController.login);
 
+// @route   POST /api/auth/check-phone
+router.post('/check-phone', strictLimiter, authController.checkPhone);
+
 // @route   GET /api/auth/me
 router.get('/me', protect, authController.getProfile);
 
@@ -144,7 +147,6 @@ router.post('/create-staff', protect, requireAdmin, async (req, res) => {
     res.status(500).json({ 
       success: false,
       message: 'Server error'
-      // ✅ REMOVED: error.message was exposed here before
     });
   }
 });
