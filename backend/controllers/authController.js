@@ -53,9 +53,9 @@ const uploadProfilePicToCloudinary = async (dataUri) => {
 // @desc    Register new student
 exports.register = async (req, res) => {
   try {
-    const { name, studentId, email, phoneNumber, yearLevel, section, password, profilePicture } = req.body;
+    const { name, studentId, email, phoneNumber, yearLevel, course, section, password, profilePicture } = req.body; // ← added course
 
-    if (!name || !studentId || !email || !phoneNumber || !yearLevel || !section || !password) {
+    if (!name || !studentId || !email || !phoneNumber || !yearLevel || !course || !section || !password) { // ← added course
       return res.status(400).json({
         success: false,
         message: 'Please provide all required fields'
@@ -103,6 +103,7 @@ exports.register = async (req, res) => {
       email,
       phoneNumber,
       yearLevel,
+      course,                     // ← NEW
       section,
       password,
       profilePicture: profilePictureUrl,
@@ -122,6 +123,7 @@ exports.register = async (req, res) => {
         email: user.email,
         phoneNumber: user.phoneNumber,
         yearLevel: user.yearLevel,
+        course: user.course,      // ← NEW
         section: user.section,
         role: user.role,
         profilePicture: user.profilePicture
@@ -211,6 +213,7 @@ exports.login = async (req, res) => {
     if (user.role === 'student') {
       userResponse.phoneNumber = user.phoneNumber;
       userResponse.yearLevel = user.yearLevel;
+      userResponse.course = user.course;            // ← NEW
       userResponse.section = user.section;
     }
 
@@ -253,12 +256,13 @@ exports.getProfile = async (req, res) => {
 // @desc    Update profile
 exports.updateProfile = async (req, res) => {
   try {
-    const { name, phoneNumber, yearLevel, section, profilePicture } = req.body;
+    const { name, phoneNumber, yearLevel, course, section, profilePicture } = req.body; // ← added course
 
     const updateFields = {};
     if (name) updateFields.name = name;
     if (phoneNumber) updateFields.phoneNumber = phoneNumber;
     if (yearLevel) updateFields.yearLevel = yearLevel;
+    if (course) updateFields.course = course;       // ← NEW
     if (section) updateFields.section = section;
 
     // ✅ ADDED: prevent studentId and role from being updated via this route

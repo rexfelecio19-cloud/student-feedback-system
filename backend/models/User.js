@@ -34,6 +34,11 @@ const userSchema = new mongoose.Schema({
     required: function() { return this.role === 'student'; },
     enum: ['1st Year', '2nd Year', '3rd Year', '4th Year', '']
   },
+  course: {                                          // ← NEW
+    type: String,
+    required: function() { return this.role === 'student'; },
+    trim: true
+  },
   section: {
     type: String,
     required: function() { return this.role === 'student'; },
