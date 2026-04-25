@@ -171,12 +171,13 @@ exports.login = async (req, res) => {
       });
     }
 
-    // ✅ CHANGED: 403 + deactivated flag so mobile can detect and show specific alert
+    // ✅ UPDATED: include deactivation reason so the mobile app can show it in the banner
     if (!user.isActive) {
       return res.status(403).json({
         success: false,
         message: 'Your account has been deactivated. Please contact admin.',
         deactivated: true,
+        reason: user.deactivationRemark || 'No reason provided',
       });
     }
 

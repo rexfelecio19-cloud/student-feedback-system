@@ -44,10 +44,13 @@ exports.protect = async (req, res, next) => {
         });
       }
 
+      // ✅ UPDATED: include deactivation reason so the mobile app can show it
       if (!req.user.isActive) {
-        return res.status(401).json({
+        return res.status(403).json({
           success: false,
-          message: 'Your account has been deactivated'
+          deactivated: true,
+          message: 'Your account has been deactivated',
+          reason: req.user.deactivationRemark || 'No reason provided',
         });
       }
 
