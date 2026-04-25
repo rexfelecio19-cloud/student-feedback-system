@@ -242,6 +242,7 @@ exports.getMe = async (req, res) => {
         success: false,
         message: 'Your account has been deactivated. Please contact your administrator.',
         deactivated: true,
+        reason: user.deactivationRemark || 'No reason provided', // ✅ ADDED: forward reason to mobile app
       });
     }
 
