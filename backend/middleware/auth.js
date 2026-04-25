@@ -37,10 +37,12 @@ exports.protect = async (req, res, next) => {
 
       req.user = await User.findById(decoded.id).select('-password'); // ✅ ADDED: never load password into req.user
 
+      // ✅ UPDATED: return deleted flag so mobile app can show banner + auto logout
       if (!req.user) {
         return res.status(401).json({
           success: false,
-          message: 'User not found'
+          deleted: true,
+          message: 'Your account has been deleted. Please contact your administrator.',
         });
       }
 
