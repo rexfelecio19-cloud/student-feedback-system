@@ -6,7 +6,6 @@ const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
 const hpp = require('hpp');
-const rateLimit = require('express-rate-limit');
 const cron = require('node-cron');
 
 dotenv.config();
@@ -50,21 +49,6 @@ app.get('/', (req, res) => {
   });
 });
 
-// ── Rate Limiters ──
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 2000,
-  message: { success: false, message: 'Too many requests, please try again later.' }
-});
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 50,
-  message: { success: false, message: 'Too many login attempts, please try again later.' }
-});
-
-app.use(globalLimiter);
-
 // ── Body Parsers ──
 app.use(express.json({ limit: '50kb' }));
 app.use(express.urlencoded({ extended: true, limit: '50kb' }));
@@ -87,7 +71,7 @@ const announcementRoutes  = require('./routes/announcements');
 const messageRoutes       = require('./routes/messages');
 const notificationRoutes  = require('./routes/notifications');
 const supportRoutes       = require('./routes/support');
-const scheduleRoutes      = require('./routes/scheduleRoutes'); // ── NEW ──
+const scheduleRoutes      = require('./routes/scheduleRoutes');
 
 app.use('/api/auth',          authRoutes);
 app.use('/api/feedback',      feedbackRoutes);
@@ -98,7 +82,7 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/messages',      messageRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/support',       supportRoutes);
-app.use('/api/schedules',     scheduleRoutes);              // ── NEW ──
+app.use('/api/schedules',     scheduleRoutes);
 
 // ── 404 Handler ──
 app.use((req, res) => {
