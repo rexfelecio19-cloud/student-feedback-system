@@ -49,7 +49,7 @@ router.post('/check-phone', strictLimiter, authController.checkPhone);
 router.get('/me', protect, authController.getProfile);
 
 // ✅ UPDATED: added statusLimiter so poll every 3s doesn't get blocked
-router.get('/status', protect, statusLimiter, authController.getProfile);
+router.get('/status', protect, statusLimiter, authController.checkStatus);
 
 // @route   PUT /api/auth/update-profile
 router.put('/update-profile', protect, uploadProfile.single('profilePicture'), authController.updateProfile);

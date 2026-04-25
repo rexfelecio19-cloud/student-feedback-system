@@ -569,3 +569,13 @@ exports.checkPhone = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
+
+// ✅ ADDED: Check account status (used by mobile app polling every 3s)
+// The protect middleware handles everything:
+// - deleted user  → 401 + deleted: true
+// - deactivated   → 403 + deactivated: true
+// - active user   → reaches here and returns 200
+// @route   GET /api/auth/status
+exports.checkStatus = async (req, res) => {
+  res.status(200).json({ success: true });
+};
