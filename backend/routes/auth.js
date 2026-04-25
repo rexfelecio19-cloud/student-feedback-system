@@ -20,11 +20,18 @@ const forgotPasswordLimiter = rateLimit({
   message: { success: false, message: 'Too many password reset attempts, please try again in an hour.' }
 });
 
-// ✅ ADDED: heartbeat has its own loose limiter (called frequently)
+// ✅ UPDATED: raised from 10 to 60 — heartbeat fires every 3s (20/min), old limit was blocking it after 30s
 const heartbeatLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 10,
+  max: 60,
   message: { success: false, message: 'Too many heartbeat requests.' }
+});
+
+// ✅ ADDED: status poll limiter — same as heartbeat, called every 3s from mobile app
+const statusLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  max: 60,
+  message: { success: false, message: 'Too many status requests.' }
 });
 
 // @route   POST /api/auth/register
@@ -41,8 +48,8 @@ router.post('/check-phone', strictLimiter, authController.checkPhone);
 // @route   GET /api/auth/me
 router.get('/me', protect, authController.getProfile);
 
-// ✅ ADDED: used by mobile app to poll account status (detects deactivation)
-router.get('/status', protect, authController.getProfile);
+// ✅ UPDATED: added statusLimiter so poll every 3s doesn't get blocked
+router.get('/status', protect, statusLimiter, authController.getProfile);
 
 // @route   PUT /api/auth/update-profile
 router.put('/update-profile', protect, uploadProfile.single('profilePicture'), authController.updateProfile);
