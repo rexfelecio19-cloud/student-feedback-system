@@ -76,12 +76,13 @@ const LoginScreen = ({ navigation }) => {
     setLoading(false);
 
     if (!result.success) {
-      // ✅ ADDED: specific alert for deactivated accounts
-      if (result.message?.toLowerCase().includes('deactivat')) {
+      // ✅ UPDATED: show the actual deactivation reason from the backend
+      if (result.deactivated) {
         Alert.alert(
           'Account Deactivated',
-          'Your account has been deactivated. Please contact your administrator.',
-          [{ text: 'OK' }]
+          `Your account has been deactivated.\n\nReason: ${result.reason || 'No reason provided'}\n\nPlease contact your administrator for assistance.`,
+          [{ text: 'OK' }],
+          { cancelable: false }
         );
       } else {
         Alert.alert('Login Failed', result.message);

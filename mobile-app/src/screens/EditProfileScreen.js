@@ -102,14 +102,12 @@ const EditProfileScreen = ({ navigation }) => {
         });
         response = await authAPI.updateProfileForm(form);
         
-        // Log the FULL response to see what we're getting
         console.log('========== FULL SERVER RESPONSE ==========');
         console.log('Status:', response.status);
         console.log('Headers:', response.headers);
         console.log('Data:', JSON.stringify(response.data, null, 2));
         console.log('==========================================');
         
-        // Try different paths to get the profile picture
         newProfilePictureUrl = response.data?.user?.profilePicture || 
                               response.data?.profilePicture || 
                               response.data?.data?.profilePicture ||
@@ -135,18 +133,15 @@ const EditProfileScreen = ({ navigation }) => {
                               newProfilePictureUrl;
       }
 
-      // Get the updated user from response
       const updatedUserFromServer = response.data?.user || response.data;
       
       console.log('Updated user from server:', JSON.stringify(updatedUserFromServer, null, 2));
       console.log('New profile picture URL to save:', newProfilePictureUrl);
       
-      // Determine the final profile picture URL
       const finalProfilePicture = newProfilePictureUrl || updatedUserFromServer?.profilePicture || user?.profilePicture;
       
       console.log('Final profile picture being saved:', finalProfilePicture);
       
-      // Create updated user object
       const updatedUserData = {
         ...user,
         name: updatedUserFromServer?.name || name.trim(),
@@ -156,17 +151,12 @@ const EditProfileScreen = ({ navigation }) => {
       
       console.log('Updated user data object:', JSON.stringify(updatedUserData, null, 2));
       
-      // Update using context
       await updateUser(updatedUserData);
-      
-      // Also directly update SecureStore
       await SecureStore.setItemAsync('user', JSON.stringify(updatedUserData));
       
-      // Verify what was saved
       const verifySaved = await SecureStore.getItemAsync('user');
       console.log('Verified saved user:', verifySaved);
       
-      // Force a context update
       if (setUser) {
         await setUser(updatedUserData);
       }
@@ -340,6 +330,17 @@ const EditProfileScreen = ({ navigation }) => {
               value={studentId}
               onChangeText={setStudentId}
               placeholder="Enter your student ID"
+              placeholderTextColor="#9CA3AF"
+            />
+          </View>
+          <View style={styles.divider} />
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Course</Text>
+            <TextInput
+              style={[styles.input, styles.inputDisabled]}
+              value={user?.course || ''}
+              editable={false}
               placeholderTextColor="#9CA3AF"
             />
           </View>

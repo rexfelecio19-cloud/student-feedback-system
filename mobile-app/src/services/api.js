@@ -1,5 +1,6 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import { Alert, DeviceEventEmitter } from 'react-native';
 
 const API_URL = 'https://student-feedback-backend-1xw4.onrender.com/api';
 
@@ -23,14 +24,51 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Handle 401 globally
+// Handle 401 and 403 globally
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // ✅ ADDED: detect deactivation (403 + deactivated flag) and show banner before logging out
+    if (error.response?.status === 403 && error.response?.data?.deactivated) {
+      const reason = error.response.data.reason || 'No reason provided';
+
+      await SecureStore.deleteItemAsync('token');
+      await SecureStore.deleteItemAsync('user');
+      DeviceEventEmitter.emit('FORCE_LOGOUT');
+
+      Alert.alert(
+        'Account Deactivated',
+        `Your account has been deactivated.\n\nReason: ${reason}\n\nPlease contact your administrator for assistance.`,
+        [{ text: 'OK' }],
+        { cancelable: false }
+      );
+
+      return Promise.reject(error);
+    }
+
+    // ✅ UPDATED: deleted accounts now show alert + auto logout instead of deferring to poll
+    if (error.response?.status === 401 && error.response?.data?.deleted) {
+      await SecureStore.deleteItemAsync('token');
+      await SecureStore.deleteItemAsync('user');
+      DeviceEventEmitter.emit('FORCE_LOGOUT');
+
+      Alert.alert(
+        'Account Deleted',
+        'Your account has been deleted.\n\nPlease contact your administrator for assistance.',
+        [{ text: 'OK' }],
+        { cancelable: false }
+      );
+
+      return Promise.reject(error);
+    }
+
+    // Generic 401
     if (error.response?.status === 401) {
       await SecureStore.deleteItemAsync('token');
       await SecureStore.deleteItemAsync('user');
+      DeviceEventEmitter.emit('FORCE_LOGOUT');
     }
+
     return Promise.reject(error);
   }
 );

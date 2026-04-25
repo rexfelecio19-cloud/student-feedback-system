@@ -31,6 +31,17 @@ const CARTOON_AVATARS = [
   { id: 'luna',  uri: 'https://api.dicebear.com/7.x/avataaars/png?seed=luna&backgroundColor=ffeaa7' },
 ];
 
+// ── Available courses ──────────────────────────────────────────────────────
+const COURSES = [
+  'BSIT',
+  'BSOA',
+  'AB - Political Science',
+  'AB - English',
+  'BSCrim',
+  'BEEd',
+  'BSEd - English',
+];
+
 const generateAutoAvatar = (name) => {
   const seed = encodeURIComponent(name.trim().toLowerCase().replace(/\s+/g, '-') || 'student');
   const colors = ['b6e3f4', 'ffdfbf', 'c0aede', 'd1f4d1', 'ffd5dc', 'ffeaa7', 'e8d5ff', 'ffd6a5'];
@@ -71,6 +82,7 @@ const RegisterScreen = ({ navigation }) => {
     email: '',
     phoneNumber: '',
     yearLevel: '1st Year',
+    course: COURSES[0],
     section: '',
     password: '',
     confirmPassword: '',
@@ -182,6 +194,11 @@ const RegisterScreen = ({ navigation }) => {
       newErrors.phoneNumber = 'Enter 10 digits after +63';
     }
 
+    // ── Course ──
+    if (!formData.course) {
+      newErrors.course = 'Course is required';
+    }
+
     // ── Section/Block: number 1-100 ──
     if (!formData.section.trim()) {
       newErrors.section = 'Block is required';
@@ -289,6 +306,7 @@ const RegisterScreen = ({ navigation }) => {
         form.append('email',       formData.email);
         form.append('phoneNumber', fullPhoneNumber);
         form.append('yearLevel',   formData.yearLevel);
+        form.append('course',      formData.course);
         form.append('section',     formData.section);
         form.append('password',    formData.password);
         form.append('profilePicture', {
@@ -308,6 +326,7 @@ const RegisterScreen = ({ navigation }) => {
           email:          formData.email,
           phoneNumber:    fullPhoneNumber,
           yearLevel:      formData.yearLevel,
+          course:         formData.course,
           section:        formData.section,
           password:       formData.password,
           profilePicture: avatarChoice?.uri ?? null,
@@ -460,6 +479,7 @@ const RegisterScreen = ({ navigation }) => {
                 {errors.phoneNumber && <Text style={styles.errorText}>⚠ {errors.phoneNumber}</Text>}
               </View>
 
+              {/* ── Year Level ── */}
               <View style={[styles.pickerContainer, errors.yearLevel && styles.inputError]}>
                 <Picker
                   selectedValue={formData.yearLevel}
@@ -473,6 +493,21 @@ const RegisterScreen = ({ navigation }) => {
                   <Picker.Item label="4th Year" value="4th Year" />
                 </Picker>
               </View>
+
+              {/* ── Course ── */}
+              <View style={[styles.pickerContainer, errors.course && styles.inputError]}>
+                <Picker
+                  selectedValue={formData.course}
+                  onValueChange={(value) => handleChange('course', value)}
+                  style={styles.picker}
+                  dropdownIconColor="#fff"
+                >
+                  {COURSES.map((c) => (
+                    <Picker.Item key={c} label={c} value={c} />
+                  ))}
+                </Picker>
+              </View>
+              {errors.course && <Text style={[styles.errorText, { marginTop: -8, marginBottom: 8 }]}>⚠ {errors.course}</Text>}
 
               {/* ── Block — numbers 1-100 only ── */}
               <View style={styles.fieldWrap}>

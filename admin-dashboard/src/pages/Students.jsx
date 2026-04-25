@@ -962,7 +962,6 @@ const Students = () => {
             ) : paginatedUsers.map((user) => {
               const login  = formatLastLogin(user.lastLogin);
               const online = isUserOnline(user);
-              // ── NEW badge only shows if user is new AND hasn't been viewed yet ──
               const showNew = isNewUser(user) && !viewedUserIds.has(user._id);
 
               return (
@@ -971,19 +970,13 @@ const Students = () => {
                   className="group transition-all"
                   style={{
                     borderBottom: '1px solid rgba(0,0,0,0.25)',
-                    background: showNew
-                      ? 'rgba(16,185,129,0.06)'
-                      : 'transparent',
+                    background: showNew ? 'rgba(16,185,129,0.06)' : 'transparent',
                   }}
                   onMouseEnter={e => {
-                    e.currentTarget.style.background = showNew
-                      ? 'rgba(16,185,129,0.1)'
-                      : 'rgba(255,255,255,0.04)';
+                    e.currentTarget.style.background = showNew ? 'rgba(16,185,129,0.1)' : 'rgba(255,255,255,0.04)';
                   }}
                   onMouseLeave={e => {
-                    e.currentTarget.style.background = showNew
-                      ? 'rgba(16,185,129,0.06)'
-                      : 'transparent';
+                    e.currentTarget.style.background = showNew ? 'rgba(16,185,129,0.06)' : 'transparent';
                   }}
                 >
                   <td className="px-6 py-4">
@@ -1192,6 +1185,7 @@ const Students = () => {
                   { label: 'Phone',     value: selectedUser.user?.phoneNumber },
                   ...(selectedUser.user?.role === 'student' ? [
                     { label: 'Student ID', value: selectedUser.user?.studentId },
+                    { label: 'Course',     value: selectedUser.user?.course },   // ← ADDED
                     { label: 'Year Level', value: selectedUser.user?.yearLevel },
                     { label: 'Block',      value: selectedUser.user?.section },
                   ] : []),

@@ -59,7 +59,8 @@ export const categoryAPI = {
 export const userAPI = {
   getAll: (params) => api.get('/users', { params }),
   getById: (id) => api.get(`/users/${id}`),
-  toggleStatus: (id) => api.put(`/users/${id}/toggle-status`),
+ // ✅ Fixed
+toggleStatus: (id, data) => api.put(`/users/${id}/toggle-status`, data),
   delete: (id) => api.delete(`/users/${id}`),
 };
 
